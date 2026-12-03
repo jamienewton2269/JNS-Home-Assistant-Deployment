@@ -1,0 +1,7 @@
+{
+  "job_id": "jns-netmon-ct130-v0.3.29-20261203",
+  "job_type": "jns_netmon_deploy",
+  "target": "CT130",
+  "version": "0.3.29",
+  "sha256": "ca1256fb41ab1855f9e28febf2d21bdd258feba90423104d741f6e405675f112"
+}
