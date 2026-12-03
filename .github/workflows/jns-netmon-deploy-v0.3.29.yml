@@ -33,7 +33,7 @@ jobs:
           p=Path('gateway/netmon/deploy-request-v0.3.29.json')
           d=json.loads(p.read_text())
           assert d == {
-              'job_id':'jns-netmon-ct130-v0.3.29-20261203',
+              'job_id':'jns-netmon-ct130-v0.3.29-20261203-retry1',
               'job_type':'jns_netmon_deploy',
               'target':'CT130',
               'version':'0.3.29',
