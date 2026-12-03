@@ -1,0 +1,46 @@
+name: JNS Network Monitor CT130 v0.3.29
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'gateway/netmon/deploy-request-v0.3.29.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jns-netmon-ct130-v0.3.29
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, linux, x64, nodec]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate pinned release and request
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          expected_payload=ca1256fb41ab1855f9e28febf2d21bdd258feba90423104d741f6e405675f112
+          expected_wrapper=90785b2a7608dbfe9ff5b3f91e644c256f2893836c6bf8fb128a1a60ad7faeb0
+          test "$(sha256sum gateway/payloads/jns-netmon-web-repair-v0.3.29.sh | cut -d ' ' -f1)" = "$expected_payload"
+          test "$(sha256sum /usr/local/sbin/jns-netmon-deploy | cut -d ' ' -f1)" = "$expected_wrapper"
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('gateway/netmon/deploy-request-v0.3.29.json')
+          d=json.loads(p.read_text())
+          assert d == {
+              'job_id':'jns-netmon-ct130-v0.3.29-20261203',
+              'job_type':'jns_netmon_deploy',
+              'target':'CT130',
+              'version':'0.3.29',
+              'sha256':'ca1256fb41ab1855f9e28febf2d21bdd258feba90423104d741f6e405675f112'
+          }, 'deployment request does not exactly match the pinned CT130 release'
+          print('Request and pinned payload validated for CT130 only.')
+          PY
+      - name: Deploy through the approved root wrapper
+        shell: bash
+        run: sudo -n /usr/local/sbin/jns-netmon-deploy
