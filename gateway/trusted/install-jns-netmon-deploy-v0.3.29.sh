@@ -5,7 +5,7 @@ fail() { echo "INSTALL BLOCKED: $*" >&2; exit 1; }
 [[ $EUID -eq 0 ]] || fail "run as root on Node C"
 repo_root="$(cd "$(dirname "$0")" && pwd)"
 wrapper="$repo_root/jns-netmon-deploy-v0.3.29.sh"
-expected=4c07493745a68fb4f084bdc2bca508922d0aa164585bea2d12dabe3e296496b6
+expected=ca1256fb41ab1855f9e28febf2d21bdd258feba90423104d741f6e405675f112
 legacy_wrapper_sha=f296a23949440ae20c5365ee5b493ebe5e24dd12
 [[ -f "$wrapper" ]] || fail "deploy wrapper is missing"
 actual="$(sha256sum "$repo_root/../payloads/jns-netmon-web-repair-v0.3.29.sh" | cut -d ' ' -f1)"
