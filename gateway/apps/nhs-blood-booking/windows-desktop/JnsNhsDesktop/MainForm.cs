@@ -386,13 +386,14 @@ public sealed class MainForm : Form
         {
             var timer = Stopwatch.StartNew();
             using var response = await client.GetAsync(
-                NhsUrl, HttpCompletionOption.ResponseHeadersRead, CancellationToken.None);
+                ClinicRouting.GetRegion(SelectedRegionCode).OfficialPage,
+                HttpCompletionOption.ResponseHeadersRead, CancellationToken.None);
             timer.Stop();
             var code = (int)response.StatusCode;
             var ok = response.IsSuccessStatusCode;
             var redirect = code is >= 300 and < 400;
             var label = ok ? "PASS" : redirect ? "INFO" : "FAIL";
-            Log(label, $"Official NHS website HTTPS responded HTTP {code} in {timer.ElapsedMilliseconds}ms" +
+            Log(label, $"Selected region official NHS website HTTPS responded HTTP {code} in {timer.ElapsedMilliseconds}ms" +
                 (redirect ? " (redirect; final booking page still requires browser verification)." : "."));
         }
         catch (Exception) { Log("FAIL", "Official NHS website HTTPS connection failed."); }
