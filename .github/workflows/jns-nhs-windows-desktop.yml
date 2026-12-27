@@ -1,0 +1,80 @@
+name: JNS NHS Windows desktop build
+
+on:
+  push:
+    branches:
+      - feature/nhs-blood-booking-v0.1
+    paths:
+      - 'gateway/apps/nhs-blood-booking/windows-desktop/**'
+      - '.github/workflows/jns-nhs-windows-desktop.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'gateway/apps/nhs-blood-booking/windows-desktop/**'
+      - '.github/workflows/jns-nhs-windows-desktop.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: gateway/apps/nhs-blood-booking/windows-desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Run offline scheduling tests
+        run: dotnet run --project PlannerTests/PlannerTests.csproj --configuration Release
+      - name: Restore desktop dependencies
+        run: dotnet restore JnsNhsDesktop/JnsNhsDesktop.csproj
+      - name: Publish portable self-contained Windows x64 executable
+        run: >
+          dotnet publish JnsNhsDesktop/JnsNhsDesktop.csproj
+          --configuration Release --runtime win-x64 --self-contained true
+          --output published
+          -p:PublishSingleFile=true
+          -p:EnableCompressionInSingleFile=true
+          -p:PublishTrimmed=false
+          -p:DebugSymbols=false
+          -p:DebugType=None
+      - name: Verify Windows executable and record SHA256
+        shell: pwsh
+        run: |
+          $exe = "published/JnsNhsBloodTests.exe"
+          if (-not (Test-Path $exe)) { throw "Windows EXE missing" }
+          $magic = [System.IO.File]::ReadAllBytes((Resolve-Path $exe))
+          if ($magic.Length -lt 200 -or $magic[0] -ne 0x4D -or $magic[1] -ne 0x5A) { throw "Invalid PE executable signature" }
+          Get-FileHash $exe -Algorithm SHA256 | Format-List
+          Get-ChildItem published | Select-Object Name,Length
+      - name: Package Windows executable
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item published/JnsNhsBloodTests.exe dist/
+          if (Test-Path published/*.dll) { Copy-Item published/*.dll dist/ }
+          Copy-Item README.md dist/README.txt
+          Compress-Archive -Path dist/* -DestinationPath "$env:RUNNER_TEMP/JNS-NHS-Windows-v0.2-win-x64.zip" -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jns-nhs-windows-v0.2-win-x64
+          path: ${{ runner.temp }}/JNS-NHS-Windows-v0.2-win-x64.zip
+          if-no-files-found: error
+          retention-days: 14
+      - name: Archive matching source
+        shell: pwsh
+        run: |
+          git -C "$env:GITHUB_WORKSPACE" archive --format=zip --output="$env:RUNNER_TEMP/jns-nhs-windows-source.zip" HEAD:gateway/apps/nhs-blood-booking/windows-desktop
+          if (-not (Test-Path "$env:RUNNER_TEMP/jns-nhs-windows-source.zip")) { throw "Source archive missing" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jns-nhs-windows-matching-source
+          path: ${{ runner.temp }}/jns-nhs-windows-source.zip
+          if-no-files-found: error
+          retention-days: 14
