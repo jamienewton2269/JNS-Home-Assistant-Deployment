@@ -1,3 +1,9 @@
+# Windows diagnostic desktop build
+
+The project now includes a [native Windows .NET 8 desktop companion](windows-desktop/README.md), alongside the [Android app](mobile-android/README.md). The Windows tool offers Google Calendar FreeBusy checks, a paired booking planner and a privacy-redacted diagnostic panel. GitHub Actions produces an installable-test ZIP with a self-contained win-x64 executable. **Neither client submits NHS bookings; official website confirmation remains mandatory.**
+
+---
+
 # JNS NHS blood test booking — Android-first direction (2026-10-24)
 
 **Primary client is now the [native Android mobile application](mobile-android/README.md).** It selects me/Jane/both, checks synced phone Google Calendar events, and opens the official NHS booking page. It does NOT yet automatically reserve or submit NHS appointments. An Android-only test APK workflow is staged at `.github/workflows/jns-nhs-mobile-debug.yml` and is not an approved production release.
