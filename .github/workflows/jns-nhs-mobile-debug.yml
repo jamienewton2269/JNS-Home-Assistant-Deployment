@@ -45,6 +45,8 @@ jobs:
           mkdir -p /tmp/jns-nhs-test
           javac -d /tmp/jns-nhs-test \
             app/src/main/java/uk/co/jnsystems/nhsbooker/AppointmentPlanner.java \
+            app/src/main/java/uk/co/jnsystems/nhsbooker/ClinicRouting.java \
+            app/src/main/java/uk/co/jnsystems/nhsbooker/SlotSearch.java \
             core-tests/PlannerSmokeTest.java
           java -cp /tmp/jns-nhs-test PlannerSmokeTest
       - name: Build unsigned-for-release Android debug APK
