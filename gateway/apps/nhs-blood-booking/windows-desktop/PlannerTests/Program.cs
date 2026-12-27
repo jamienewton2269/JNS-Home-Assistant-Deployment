@@ -56,4 +56,70 @@ Reject(() => AppointmentPlanner.ResolveLondon(new DateTime(2027, 3, 28, 1, 30, 0
 Reject(() => AppointmentPlanner.ResolveLondon(new DateTime(2027, 10, 31, 1, 30, 0)), "ambiguous UK DST time");
 Assert(AppointmentPlanner.ResolveLondon(new DateTime(2027, 11, 3, 9, 0, 0)).Offset == TimeSpan.Zero, "winter UK offset");
 Assert(AppointmentPlanner.ResolveLondon(new DateTime(2027, 7, 3, 9, 0, 0)).Offset == TimeSpan.FromHours(1), "summer UK offset");
-Console.WriteLine($"PASS: {count} planner tests (individual, paired, calendars, buffers, UK DST)");
+
+// Four clinics only: Formby, Ainsdale, Churchtown and Southport. No Birkdale or Maghull.
+Assert(ClinicRouting.All.Count == 4, "exactly four official clinics");
+Assert(ClinicRouting.All.All(c => c.BookingEntryUrl == ClinicRouting.BookingPage), "single verified NHS booking entry");
+Reject(() => ClinicRouting.Get("BIRKDALE"), "no unverified Birkdale");
+Reject(() => ClinicRouting.Get("MAGHULL"), "no Maghull in Southport/Formby service");
+Assert(ClinicRouting.VerifiedBookingEntry("CHURCHTOWN").Host == "www.merseycare.nhs.uk", "allowlisted NHS host");
+var observed = DateTimeOffset.UtcNow;
+var baseTime = observed.AddDays(3);
+ObservedSlot Test(string clinicCode, int offset, string id, int length = 10) =>
+    new(clinicCode, id, new TimeWindow(baseTime.AddMinutes(offset), baseTime.AddMinutes(offset + length)),
+        observed, SlotEvidence.TestFixture);
+var testSlots = new[]
+{
+    Test("FORMBY", 30, "f-1"), Test("AINSDALE", 10, "a-1"),
+    Test("CHURCHTOWN", 20, "c-1"), Test("SOUTHPORT", 40, "s-1")
+};
+var soonest = SlotSearch.Rank(testSlots, SearchPriority.SoonestAnyClinic, null,
+    PatientSelection.Me, free, currentTime: observed);
+Assert(soonest.Count == 4, "all four clinics included in soonest search");
+Assert(soonest[0].ClinicCode == "AINSDALE", "earliest chronological slot first");
+Assert(soonest.All(x => !x.ProviderObserved), "test slots not represented as live NHS evidence");
+var eventAtEarly = new Dictionary<Patient, IReadOnlyList<TimeWindow>>(free)
+{
+    [Patient.Me] = new[] { new TimeWindow(baseTime, baseTime.AddMinutes(11)) }
+};
+var flagged = SlotSearch.Rank(testSlots, SearchPriority.SoonestAnyClinic, null,
+    PatientSelection.Me, eventAtEarly, beforeMinutes: 0, afterMinutes: 0, currentTime: observed);
+Assert(flagged[0].ClinicCode == "AINSDALE" && flagged[0].DiaryConflict,
+    "earliest conflicting slot remains visible and clearly marked");
+var preferred = SlotSearch.Rank(testSlots, SearchPriority.PreferredClinic, "FORMBY",
+    PatientSelection.Me, free, currentTime: observed);
+Assert(preferred.Count == 1 && preferred[0].ClinicCode == "FORMBY", "preferred-only clinic filter");
+var twoFormby = new[] { Test("FORMBY", 30, "f-1"), Test("FORMBY", 40, "f-2"),
+                        Test("AINSDALE", 35, "a-1"), Test("CHURCHTOWN", 20, "c-1") };
+var paired = SlotSearch.Rank(twoFormby, SearchPriority.SoonestAnyClinic, null,
+    PatientSelection.Both, free, beforeMinutes: 0, afterMinutes: 0, currentTime: observed);
+Assert(paired.Count == 1 && paired[0].Slots.Count == 2, "same-clinic adjacent pair");
+Assert(paired[0].ClinicCode == "FORMBY", "no cross-clinic paired appointment");
+var janeBusy = new Dictionary<Patient, IReadOnlyList<TimeWindow>>(free)
+{
+    [Patient.Jane] = new[] { new TimeWindow(baseTime.AddMinutes(32), baseTime.AddMinutes(35)) }
+};
+var clashPair = SlotSearch.Rank(twoFormby, SearchPriority.SoonestAnyClinic, null,
+    PatientSelection.Both, janeBusy, beforeMinutes: 0, afterMinutes: 0, currentTime: observed);
+Assert(clashPair[0].DiaryConflict, "both diaries checked across entire consecutive pair");
+var twoPreferred = new[] { Test("FORMBY", 0, "f-clashing"), Test("FORMBY", 40, "f-clear") };
+var ownClash = new Dictionary<Patient, IReadOnlyList<TimeWindow>>(free)
+{
+    [Patient.Me] = new[] { new TimeWindow(baseTime, baseTime.AddMinutes(5)) }
+};
+var avoidClash = SlotSearch.Rank(twoPreferred, SearchPriority.PreferredClinic, "FORMBY",
+    PatientSelection.Me, ownClash, beforeMinutes: 0, afterMinutes: 0, currentTime: observed);
+Assert(avoidClash[0].Slots[0].ProviderSlotId == "f-clear" && !avoidClash[0].DiaryConflict,
+    "preferred clinic prioritises earliest non-conflicting time");
+Reject(() => SlotSearch.Rank(new[] { Test("FORMBY", 30, "a"), Test("FORMBY", 40, "a") },
+    SearchPriority.SoonestAnyClinic, null, PatientSelection.Me, free, currentTime: observed),
+    "duplicate provider ID rejected");
+Reject(() => SlotSearch.Rank(new[] { new ObservedSlot("FORMBY", "old",
+    new TimeWindow(baseTime, baseTime.AddMinutes(10)), observed.AddMinutes(-30), SlotEvidence.ProviderObserved) },
+    SearchPriority.SoonestAnyClinic, null, PatientSelection.Me, free, currentTime: observed),
+    "stale availability rejected");
+Reject(() => SlotSearch.Rank(testSlots, SearchPriority.SoonestAnyClinic, null,
+    PatientSelection.Both, new Dictionary<Patient, IReadOnlyList<TimeWindow>>(), currentTime: observed),
+    "missing paired diary blocks search");
+
+Console.WriteLine($"PASS: {count} planner and 4-clinic search tests (paired, calendar priority, UK DST)");
