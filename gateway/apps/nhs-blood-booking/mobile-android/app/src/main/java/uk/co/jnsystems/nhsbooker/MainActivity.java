@@ -21,16 +21,14 @@ import java.util.*;
 
 /** JNS mobile companion: checks local Google calendars; bookings remain on the real NHS website. */
 public class MainActivity extends Activity {
-    private static final String NHS = "https://www.merseycare.nhs.uk/bloodtestsouthportformby";
-    private static final String[] CLINICS = {
-        "Ainsdale Centre for Health and Wellbeing", "Churchtown Clinic",
-        "Formby Clinic", "Southport Centre for Health and Wellbeing"
-    };
+    private static final String NHS = ClinicRouting.NHS_BOOKING_PAGE;
+    private static final String[] CLINICS =
+        ClinicRouting.ALL.stream().map(c->c.name).toArray(String[]::new);
     private static final int PERMISSION = 401;
     private final int COLOR = Color.rgb(106, 225, 212);
     private SharedPreferences saved;
     private AppointmentPlanner.Who pending;
-    private Spinner who, first, clinic;
+    private Spinner who, first, clinic, searchMode;
     private EditText duration, gap, before, after;
     private CheckBox confirmMe, confirmJane;
     private TextView result, myCalendars, janeCalendars;
@@ -62,8 +60,15 @@ public class MainActivity extends Activity {
         button(root,"Select Jane's authorised Google calendars",()->pick(AppointmentPlanner.Who.JANE));
         janeCalendars=text(root,"Jane's calendars: none selected",13,Color.LTGRAY);
 
-        text(root,"3. Enter actual times shown on the NHS booking page",19,Color.WHITE);
+        text(root,"3. Choose search priority and location",19,Color.WHITE);
+        searchMode = spinner(root,new String[]{
+            "Soonest available — check all 4 clinics",
+            "Preferred clinic — non-clashing times first"
+        });
         clinic = spinner(root, CLINICS);
+        text(root,"Real NHS availability is not yet connected. The search preview uses simulated test data.",13,Color.LTGRAY);
+        button(root,"Preview four-clinic ranking (SIMULATED)",this::previewRanking);
+        text(root,"4. Enter actual times shown on the NHS booking page",19,Color.WHITE);
         dateButton=button(root,"Date", ()->new DatePickerDialog(this,(v,y,m,d)->{
             date=LocalDate.of(y,m+1,d); dates(); invalidate();
         },date.getYear(),date.getMonthValue()-1,date.getDayOfMonth()).show());
@@ -80,12 +85,12 @@ public class MainActivity extends Activity {
             catch(ActivityNotFoundException e) { alert("A browser is required"); }
         });
 
-        text(root,"4. Check diary conflicts",19,Color.WHITE);
+        text(root,"5. Check diary conflicts",19,Color.WHITE);
         button(root,"Check these proposed times",this::check);
         result=text(root,"NHS slot availability has not been checked.",15,Color.LTGRAY);
         text(root,"A clear calendar does not mean NHS slots are available. Check both NHS slots and confirmations yourself.",13,Color.LTGRAY);
 
-        text(root,"5. Add an appointment only after NHS confirmation",19,Color.WHITE);
+        text(root,"6. Add an appointment only after NHS confirmation",19,Color.WHITE);
         confirmMe=new CheckBox(this); confirmMe.setText("I received my NHS confirmation");
         root.addView(confirmMe);
         confirmJane=new CheckBox(this); confirmJane.setText("Jane received NHS confirmation");
@@ -98,7 +103,7 @@ public class MainActivity extends Activity {
             public void onNothingSelected(AdapterView<?> p) {}
             public void onItemSelected(AdapterView<?> p, View v,int i,long id){invalidate();}
         });
-        for(Spinner spinner : new Spinner[]{first,clinic}) {
+        for(Spinner spinner : new Spinner[]{first,clinic,searchMode}) {
             spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
                 public void onNothingSelected(AdapterView<?> p) {}
                 public void onItemSelected(AdapterView<?> p,View v,int i,long id){invalidate();}
@@ -230,6 +235,46 @@ public class MainActivity extends Activity {
             },"jns-google-calendar-check").start();
         }catch(IllegalArgumentException|IllegalStateException e){alert(e.getMessage());}
     }
+    private void previewRanking(){
+        try{
+            Instant now=Instant.now();
+            // Fixed synthetic example only: never represented as NHS appointment availability.
+            Instant day=now.plus(Duration.ofDays(3));
+            List<SlotSearch.Slot> slots=new ArrayList<>();
+            int[] offsets={30,10,20,40};
+            for(int i=0;i<ClinicRouting.ALL.size();i++){
+                ClinicRouting.Clinic c=ClinicRouting.ALL.get(i);
+                Instant start=day.plus(Duration.ofMinutes(offsets[i]));
+                slots.add(new SlotSearch.Slot(c.code,"TEST-"+i+"A",
+                    new AppointmentPlanner.Interval(start,start.plus(Duration.ofMinutes(10))),
+                    now,SlotSearch.Source.TEST_ONLY));
+                if(patient()==AppointmentPlanner.Who.BOTH)
+                    slots.add(new SlotSearch.Slot(c.code,"TEST-"+i+"B",
+                        new AppointmentPlanner.Interval(start.plus(Duration.ofMinutes(10)),
+                            start.plus(Duration.ofMinutes(20))),now,SlotSearch.Source.TEST_ONLY));
+            }
+            Map<AppointmentPlanner.Who,List<AppointmentPlanner.Interval>> sample=new HashMap<>();
+            sample.put(AppointmentPlanner.Who.ME,Arrays.asList(
+                new AppointmentPlanner.Interval(day.plus(Duration.ofMinutes(10)),day.plus(Duration.ofMinutes(15)))));
+            sample.put(AppointmentPlanner.Who.JANE,Collections.emptyList());
+            SlotSearch.Priority priority=searchMode.getSelectedItemPosition()==0?
+                SlotSearch.Priority.SOONEST_ALL_FOUR:SlotSearch.Priority.PREFERRED_CLINIC;
+            String code=ClinicRouting.ALL.get(clinic.getSelectedItemPosition()).code;
+            List<SlotSearch.Recommendation> output=SlotSearch.rank(slots,priority,code,patient(),
+                sample,0,0,0,now);
+            StringBuilder message=new StringBuilder("SIMULATED TIMES ONLY — NOT NHS BOOKINGS\\n\\n");
+            for(int i=0;i<Math.min(output.size(),5);i++){
+                SlotSearch.Recommendation r=output.get(i);
+                message.append(r.diaryClash?"CLASH: ":"CLEAR: ")
+                    .append(ClinicRouting.get(r.clinicCode).name).append(" — ")
+                    .append(r.slots.get(0).time.start.atZone(AppointmentPlanner.LONDON))
+                    .append(r.slots.size()==2?" (two consecutive)":"").append("\\n");
+            }
+            message.append("\\nLive NHS appointment availability has not been checked.");
+            alert(message.toString());
+        }catch(Exception e){alert("Unable to run search simulation.");}
+    }
+
     private void add(AppointmentPlanner.Who person){
         if(checked==null){alert("Check the proposed appointment against your diary first.");return;}
         boolean attested=(person==AppointmentPlanner.Who.ME?confirmMe:confirmJane).isChecked();
