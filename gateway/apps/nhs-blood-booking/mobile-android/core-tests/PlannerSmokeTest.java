@@ -83,6 +83,31 @@ public final class PlannerSmokeTest {
             new Interval(anchor,anchor.plus(java.time.Duration.ofMinutes(10))),
             observed.minus(java.time.Duration.ofMinutes(20)),SlotSearch.Source.OBSERVED_FROM_PROVIDER)),
             SlotSearch.Priority.SOONEST_ALL_FOUR,null,Who.ME,twoDiaries,0,0,0,observed));
-        System.out.println("PASS: " + assertions + " appointment planning, 4-clinic search and DST assertions");
+        yes(ClinicRouting.REGIONS.size()==2);
+        yes(ClinicRouting.SEFTON_CLINICS.size()==5);
+        yes(ClinicRouting.forRegion(ClinicRouting.SOUTH_SEFTON).size()==5);
+        fails(()->ClinicRouting.get(ClinicRouting.SOUTH_SEFTON,"FORMBY"));
+        fails(()->ClinicRouting.get(ClinicRouting.DEFAULT_REGION,"MAGHULL"));
+        yes(ClinicRouting.region(ClinicRouting.SOUTH_SEFTON).bookingUrl.equals(
+            "https://www.merseycare.nhs.uk/bloodtestsouthsefton"));
+        java.util.List<SlotSearch.Slot> seftonSlots=new java.util.ArrayList<>();
+        int[] offsetsSefton={30,10,20,40,50};
+        for(int i=0;i<ClinicRouting.SEFTON_CLINICS.size();i++){
+            String code=ClinicRouting.SEFTON_CLINICS.get(i).code;
+            java.time.Instant time=anchor.plus(java.time.Duration.ofMinutes(offsetsSefton[i]));
+            seftonSlots.add(new SlotSearch.Slot(code,code+"-test",
+                new Interval(time,time.plus(java.time.Duration.ofMinutes(10))),
+                observed,SlotSearch.Source.TEST_ONLY));
+        }
+        var south=SlotSearch.rank(seftonSlots,SlotSearch.Priority.SOONEST_ALL_FOUR,
+            null,Who.ME,twoDiaries,0,0,0,observed,ClinicRouting.SOUTH_SEFTON);
+        yes(south.size()==5);
+        yes(south.get(0).clinicCode.equals("MAGHULL"));
+        var southPreferred=SlotSearch.rank(seftonSlots,SlotSearch.Priority.PREFERRED_CLINIC,
+            "BOOTLE",Who.ME,twoDiaries,0,0,0,observed,ClinicRouting.SOUTH_SEFTON);
+        yes(southPreferred.size()==1&&southPreferred.get(0).clinicCode.equals("BOOTLE"));
+        fails(()->SlotSearch.rank(seftonSlots,SlotSearch.Priority.SOONEST_ALL_FOUR,
+            null,Who.ME,twoDiaries,0,0,0,observed,ClinicRouting.DEFAULT_REGION));
+        System.out.println("PASS: " + assertions + " appointment planning, two region clinic catalogs and DST assertions");
     }
 }
