@@ -1,3 +1,14 @@
+# NHS service-area selection (updated December 2026)
+
+The Windows and Android companion apps now offer **Southport and Formby** (4 clinics) or **South Sefton** (5 clinics), with clinic choices and official NHS entry URLs changing to match the chosen region. The source listings were checked against Mersey Care's two public booking pages on **27 December 2026**.
+
+The clinic lists are source-verified **bundled snapshots** for offline reliability. Automatic re-parsing of the NHS website and actual real-time slot extraction are **not yet commissioned**. No search preview may claim NHS availability without actual provider-observed slots. Region-specific clinic isolation, earliest-first ranking and preferred-clinic diary-aware ranking are tested separately. Both apps remain non-submitting.
+
+South Sefton page: https://www.merseycare.nhs.uk/bloodtestsouthsefton
+Southport/Formby page: https://www.merseycare.nhs.uk/bloodtestsouthportformby
+
+---
+
 # Windows diagnostic desktop build
 
 The project now includes a [native Windows .NET 8 desktop companion](windows-desktop/README.md), alongside the [Android app](mobile-android/README.md). The Windows tool offers Google Calendar FreeBusy checks, a paired booking planner and a privacy-redacted diagnostic panel. GitHub Actions produces an installable-test ZIP with a self-contained win-x64 executable. **Neither client submits NHS bookings; official website confirmation remains mandatory.**
