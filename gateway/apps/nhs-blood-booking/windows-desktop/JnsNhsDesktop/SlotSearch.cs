@@ -24,12 +24,14 @@ public static class SlotSearch
         PatientSelection who,
         IReadOnlyDictionary<Patient, IReadOnlyList<TimeWindow>> calendars,
         int beforeMinutes = 20, int afterMinutes = 20, int maximumGapMinutes = 0,
-        DateTimeOffset? currentTime = null)
+        DateTimeOffset? currentTime = null, string regionCode = ClinicRouting.DefaultRegion)
     {
         if (beforeMinutes is < 0 or > 240 || afterMinutes is < 0 or > 240 ||
             maximumGapMinutes is < 0 or > 30) throw new ArgumentOutOfRangeException(nameof(beforeMinutes));
+        var region = ClinicRouting.GetRegion(regionCode);
+        var regionCodes = ClinicRouting.ForRegion(region.Code).Select(x => x.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (priority == SearchPriority.PreferredClinic && preferredClinic != null)
-            _ = ClinicRouting.Get(preferredClinic);
+            _ = ClinicRouting.Get(regionCode, preferredClinic);
         if (priority == SearchPriority.PreferredClinic && string.IsNullOrWhiteSpace(preferredClinic))
             throw new ArgumentException("Select a preferred location.");
 
@@ -51,7 +53,7 @@ public static class SlotSearch
         {
             if (item is null || string.IsNullOrWhiteSpace(item.ProviderSlotId))
                 throw new ArgumentException("Malformed slot or missing provider ID.");
-            _ = ClinicRouting.Get(item.ClinicCode);
+            _ = ClinicRouting.Get(regionCode, item.ClinicCode);
             if (item.ObservedAt > now.AddMinutes(1) ||
                 item.ObservedAt < now.AddMinutes(-10))
                 throw new InvalidOperationException("Stale availability observation: refresh before recommending.");
