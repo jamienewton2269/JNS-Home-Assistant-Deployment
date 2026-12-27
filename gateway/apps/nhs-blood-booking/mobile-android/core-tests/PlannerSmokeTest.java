@@ -1,6 +1,8 @@
 import java.time.*;
 import java.util.*;
 import uk.co.jnsystems.nhsbooker.AppointmentPlanner;
+import uk.co.jnsystems.nhsbooker.ClinicRouting;
+import uk.co.jnsystems.nhsbooker.SlotSearch;
 import static uk.co.jnsystems.nhsbooker.AppointmentPlanner.*;
 
 public final class PlannerSmokeTest {
