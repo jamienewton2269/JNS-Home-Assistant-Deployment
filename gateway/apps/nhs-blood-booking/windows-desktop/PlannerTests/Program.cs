@@ -122,4 +122,37 @@ Reject(() => SlotSearch.Rank(testSlots, SearchPriority.SoonestAnyClinic, null,
     PatientSelection.Both, new Dictionary<Patient, IReadOnlyList<TimeWindow>>(), currentTime: observed),
     "missing paired diary blocks search");
 
-Console.WriteLine($"PASS: {count} planner and 4-clinic search tests (paired, calendar priority, UK DST)");
+// South Sefton source page directory snapshot: five clinics, distinct booking link.
+Assert(ClinicRouting.Regions.Count == 2, "two NHS regions registered");
+var south = ClinicRouting.ForRegion(ClinicRouting.SouthSeftonRegion);
+Assert(south.Count == 5, "five South Sefton clinics");
+Assert(south.Select(c => c.Code).OrderBy(x => x).SequenceEqual(
+    new[] { "BOOTLE", "MAGHULL", "NETHERTON", "PRINCE_STREET", "SEFTON_ROAD" }),
+    "South Sefton clinic list matches NHS page");
+Assert(south.All(x => x.BookingEntryUrl == ClinicRouting.SouthSeftonBookingPage),
+    "South Sefton official NHS booking page");
+Assert(ClinicRouting.VerifiedBookingEntry("MAGHULL").AbsolutePath == "/bloodtestsouthsefton",
+    "South Sefton regional routing");
+Reject(() => ClinicRouting.Get("SOUTH_SEFTON", "FORMBY"), "regional clinic isolation");
+Reject(() => ClinicRouting.Get("SOUTHPORT_FORMBY", "MAGHULL"), "no cross-region selection");
+var seftonObserved = new[]
+{
+    Test("BOOTLE", 30, "bootle"),
+    Test("MAGHULL", 10, "maghull"),
+    Test("NETHERTON", 40, "netherton"),
+    Test("PRINCE_STREET", 20, "prince"),
+    Test("SEFTON_ROAD", 50, "sefton")
+};
+var seftonSoonest = SlotSearch.Rank(seftonObserved, SearchPriority.SoonestAnyClinic, null,
+    PatientSelection.Me, free, currentTime: observed, regionCode: ClinicRouting.SouthSeftonRegion);
+Assert(seftonSoonest.Count == 5, "all five clinics considered for South Sefton");
+Assert(seftonSoonest[0].ClinicCode == "MAGHULL", "South Sefton earliest sorted correctly");
+var seftonPreferred = SlotSearch.Rank(seftonObserved, SearchPriority.PreferredClinic, "BOOTLE",
+    PatientSelection.Me, free, currentTime: observed, regionCode: ClinicRouting.SouthSeftonRegion);
+Assert(seftonPreferred.Count == 1 && seftonPreferred[0].ClinicCode == "BOOTLE",
+    "preferred South Sefton clinic search");
+Reject(() => SlotSearch.Rank(seftonObserved, SearchPriority.SoonestAnyClinic, null,
+    PatientSelection.Me, free, currentTime: observed, regionCode: ClinicRouting.DefaultRegion),
+    "prevent cross-region candidate injection");
+
+Console.WriteLine($"PASS: {count} planner and regional NHS directory tests (paired, calendars, DST)");
