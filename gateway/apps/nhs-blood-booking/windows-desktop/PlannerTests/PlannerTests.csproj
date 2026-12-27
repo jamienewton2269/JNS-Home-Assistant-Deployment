@@ -7,5 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../JnsNhsDesktop/AppointmentPlanner.cs" Link="AppointmentPlanner.cs"/>
+    <Compile Include="../JnsNhsDesktop/ClinicRouting.cs" Link="ClinicRouting.cs"/>
+    <Compile Include="../JnsNhsDesktop/SlotSearch.cs" Link="SlotSearch.cs"/>
   </ItemGroup>
 </Project>
