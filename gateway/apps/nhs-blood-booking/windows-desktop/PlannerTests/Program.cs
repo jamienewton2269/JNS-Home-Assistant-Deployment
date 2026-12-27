@@ -61,7 +61,7 @@ Assert(AppointmentPlanner.ResolveLondon(new DateTime(2027, 7, 3, 9, 0, 0)).Offse
 Assert(ClinicRouting.All.Count == 4, "exactly four official clinics");
 Assert(ClinicRouting.All.All(c => c.BookingEntryUrl == ClinicRouting.BookingPage), "single verified NHS booking entry");
 Reject(() => ClinicRouting.Get("BIRKDALE"), "no unverified Birkdale");
-Reject(() => ClinicRouting.Get("MAGHULL"), "no Maghull in Southport/Formby service");
+Reject(() => ClinicRouting.Get(ClinicRouting.DefaultRegion, "MAGHULL"), "no Maghull in Southport/Formby service");
 Assert(ClinicRouting.VerifiedBookingEntry("CHURCHTOWN").Host == "www.merseycare.nhs.uk", "allowlisted NHS host");
 var observed = DateTimeOffset.UtcNow;
 var baseTime = observed.AddDays(3);
