@@ -41,7 +41,7 @@ public final class PlannerSmokeTest {
         yes(resolveLocalTime(LocalDateTime.of(2026, 11, 3, 9, 0)).equals(t));
         yes(ClinicRouting.ALL.size()==4);
         fails(()->ClinicRouting.get("BIRKDALE"));
-        fails(()->ClinicRouting.get("MAGHULL"));
+        fails(()->ClinicRouting.get(ClinicRouting.DEFAULT_REGION,"MAGHULL"));
         java.time.Instant observed=java.time.Instant.now();
         java.time.Instant anchor=observed.plus(java.time.Duration.ofDays(4));
         java.util.List<SlotSearch.Slot> candidates=new java.util.ArrayList<>();
