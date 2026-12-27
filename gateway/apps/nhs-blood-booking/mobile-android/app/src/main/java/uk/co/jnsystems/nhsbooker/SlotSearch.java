@@ -30,10 +30,17 @@ public final class SlotSearch {
     public static List<Recommendation> rank(List<Slot> input,Priority priority,String preferredCode,
             AppointmentPlanner.Who person,Map<AppointmentPlanner.Who,List<AppointmentPlanner.Interval>> busy,
             int beforeMinutes,int afterMinutes,int maxGapMinutes,Instant now){
+        return rank(input,priority,preferredCode,person,busy,beforeMinutes,afterMinutes,maxGapMinutes,
+            now,ClinicRouting.DEFAULT_REGION);
+    }
+    public static List<Recommendation> rank(List<Slot> input,Priority priority,String preferredCode,
+            AppointmentPlanner.Who person,Map<AppointmentPlanner.Who,List<AppointmentPlanner.Interval>> busy,
+            int beforeMinutes,int afterMinutes,int maxGapMinutes,Instant now,String regionCode){
         if(input==null||priority==null||person==null||now==null)throw new IllegalArgumentException("Missing search parameters");
         if(beforeMinutes<0||afterMinutes<0||maxGapMinutes<0||beforeMinutes>240||afterMinutes>240||maxGapMinutes>30)
             throw new IllegalArgumentException("Invalid gap or buffers");
-        if(priority==Priority.PREFERRED_CLINIC)ClinicRouting.get(preferredCode);
+        ClinicRouting.region(regionCode);
+        if(priority==Priority.PREFERRED_CLINIC)ClinicRouting.get(regionCode,preferredCode);
         List<AppointmentPlanner.Who> people=person==AppointmentPlanner.Who.BOTH?
                 Arrays.asList(AppointmentPlanner.Who.ME,AppointmentPlanner.Who.JANE):Collections.singletonList(person);
         for(AppointmentPlanner.Who w:people)if(busy==null||!busy.containsKey(w)||busy.get(w)==null)
@@ -43,7 +50,7 @@ public final class SlotSearch {
         for(Slot slot:input){
             if(slot==null||slot.id==null||slot.id.isEmpty()||slot.time==null||slot.observedAt==null||slot.source==null)
                 throw new IllegalArgumentException("Malformed provider slot");
-            ClinicRouting.get(slot.clinicCode);
+            ClinicRouting.get(regionCode,slot.clinicCode);
             if(slot.observedAt.isAfter(now.plusSeconds(60))||slot.observedAt.isBefore(now.minusSeconds(600)))
                 throw new IllegalStateException("Availability stale");
             if(!ids.add(slot.clinicCode+":"+slot.id))throw new IllegalArgumentException("Duplicate slot");
