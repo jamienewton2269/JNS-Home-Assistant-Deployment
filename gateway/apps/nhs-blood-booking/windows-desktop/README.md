@@ -1,3 +1,21 @@
+## Regional clinic selection (updated 27 December 2026)
+
+Select the **NHS service area** before selecting a clinic or searching for appointments. Both Windows and Android now repopulate clinic choices and the official NHS booking entry based on the selected area.
+
+| Southport and Formby | South Sefton |
+|---|---|
+| Formby Clinic | Bootle Health Centre |
+| Ainsdale Centre for Health and Wellbeing | Maghull Health Centre |
+| Churchtown Clinic | Netherton Health Centre |
+| Southport Centre for Health and Wellbeing | Prince Street Family Health Centre |
+| | Sefton Road Family Health Clinic |
+
+Official source pages: https://www.merseycare.nhs.uk/bloodtestsouthportformby and https://www.merseycare.nhs.uk/bloodtestsouthsefton . The clinic lists are **source-verified snapshots dated 2026-12-27**, NOT automatic live scraping from the NHS website. A new region must have an independently verified source and directory parser before it can automatically update clinics. Do not infer booking slots from a clinic listing.
+
+When a region changes, **soonest available** considers all clinics in that region, whereas **preferred clinic** restricts results to one named clinic and ranks non-colliding dates first. Region mixing is rejected by the core planner. Neither Android nor Windows currently has an authenticated NHS real-time availability feed or an automated NHS submission flow; all search previews remain visibly simulated.
+
+---
+
 ## Southport/Formby four-clinic search rules (December 2026)
 
 Mersey Care's officially published blood-test locations for this area are **Formby Clinic, Ainsdale Centre for Health and Wellbeing, Churchtown Clinic, and Southport Centre for Health and Wellbeing**. **Birkdale is not one of the four**, and Maghull belongs to a different Sefton booking route. These four clinics currently share the official entry page: https://www.merseycare.nhs.uk/bloodtestsouthportformby .
