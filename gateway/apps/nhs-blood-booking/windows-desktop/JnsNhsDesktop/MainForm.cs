@@ -7,16 +7,15 @@ namespace JnsNhsDesktop;
 
 public sealed class MainForm : Form
 {
-    private const string NhsUrl = "https://www.merseycare.nhs.uk/bloodtestsouthportformby";
-    private static readonly string[] Clinics =
-    {
-        "Ainsdale Centre for Health and Wellbeing", "Churchtown Clinic", "Formby Clinic",
-        "Southport Centre for Health and Wellbeing"
-    };
+    private const string NhsUrl = ClinicRouting.BookingPage;
+    private static readonly string[] Clinics = ClinicRouting.All.Select(c => c.Name).ToArray();
     private readonly GoogleFreeBusy google = new();
     private readonly ComboBox patientMode = DropDown("Just me", "Just Jane", "Both (consecutive)");
     private readonly ComboBox firstPerson = DropDown("Me first", "Jane first");
     private readonly ComboBox clinic = DropDown(Clinics);
+    private readonly ComboBox searchPriority = DropDown(
+        "Soonest available — all four clinics (flag calendar clashes)",
+        "Preferred clinic — non-clashing appointments first");
     private readonly DateTimePicker firstSlot = new()
     {
         Format = DateTimePickerFormat.Custom, CustomFormat = "ddd dd MMM yyyy HH:mm",
@@ -140,7 +139,10 @@ public sealed class MainForm : Form
         panel.Controls.Add(Help("Use actual appointment times shown on the NHS website. This test app cannot read live NHS slot availability or submit bookings."));
         panel.Controls.Add(Line("Who needs a blood test?", patientMode));
         panel.Controls.Add(Line("For two people, who goes first?", firstPerson));
-        panel.Controls.Add(Line("Clinic", clinic));
+        panel.Controls.Add(Line("Search priority", searchPriority));
+        panel.Controls.Add(Line("Preferred clinic", clinic));
+        panel.Controls.Add(Help("Soonest searches Formby, Ainsdale, Churchtown and Southport; preferred clinic keeps the selected site. Live NHS slot discovery is not yet available."));
+
         panel.Controls.Add(Line("First proposed appointment", firstSlot));
         panel.Controls.Add(Line("Minutes per appointment", minutes));
         panel.Controls.Add(Line("Gap between two slots (minutes)", gap));
@@ -151,6 +153,7 @@ public sealed class MainForm : Form
         buttons.Controls.Add(Btn("Open official NHS booking site", (_, _) => OpenNhs(), 287));
         buttons.Controls.Add(Btn("Run diagnostics", async (_, _) => await RunDiagnosticsAsync(), 210));
         panel.Controls.Add(buttons);
+        panel.Controls.Add(Btn("Preview 4-clinic search logic (SIMULATED)", () => PreviewRanking(), 380));
         panel.Controls.Add(result);
         panel.Controls.Add(Help("A clear diary does NOT confirm NHS availability. Book separately on the NHS site; two appointments may require two separate confirmations."));
     }
@@ -283,9 +286,63 @@ public sealed class MainForm : Form
         }
     }
 
-    private static void OpenNhs()
+    private void OpenNhs()
     {
-        Process.Start(new ProcessStartInfo(NhsUrl) { UseShellExecute = true });
+        var selected = ClinicRouting.All[clinic.SelectedIndex];
+        var url = ClinicRouting.VerifiedBookingEntry(selected.Code).ToString();
+        Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+    }
+
+    private void PreviewRanking()
+    {
+        // Artificial times for diagnostic verification only. Never use the result to book.
+        // Replacing these with real NHS data requires commissioning an approved provider adapter.
+        try
+        {
+            var now = DateTimeOffset.UtcNow;
+            var baseTime = now.Date.AddDays(4).AddHours(10);
+            var anchor = new DateTimeOffset(baseTime, TimeSpan.Zero);
+            var observations = new List<ObservedSlot>();
+            var offsets = new[] { 40, 20, 30, 10 };
+            for (int i = 0; i < ClinicRouting.All.Count; i++)
+            {
+                var route = ClinicRouting.All[i];
+                var start = anchor.AddMinutes(offsets[i]);
+                observations.Add(new ObservedSlot(route.Code, $"SIM-{i}-A",
+                    new TimeWindow(start, start.AddMinutes((int)minutes.Value)), now,
+                    SlotEvidence.TestFixture));
+                if ((PatientSelection)patientMode.SelectedIndex == PatientSelection.Both)
+                    observations.Add(new ObservedSlot(route.Code, $"SIM-{i}-B",
+                        new TimeWindow(start.AddMinutes((int)minutes.Value), start.AddMinutes((int)minutes.Value*2)), now,
+                        SlotEvidence.TestFixture));
+            }
+            // Intentionally create a clash against the first clinic to demonstrate warnings.
+            var busy = new Dictionary<Patient, IReadOnlyList<TimeWindow>>
+            {
+                [Patient.Me] = new[] { new TimeWindow(anchor.AddMinutes(10), anchor.AddMinutes(15)) },
+                [Patient.Jane] = Array.Empty<TimeWindow>()
+            };
+            var priority = searchPriority.SelectedIndex == 0
+                ? SearchPriority.SoonestAnyClinic : SearchPriority.PreferredClinic;
+            var selectedCode = ClinicRouting.All[clinic.SelectedIndex].Code;
+            var proposals = SlotSearch.Rank(observations, priority, selectedCode,
+                (PatientSelection)patientMode.SelectedIndex, busy,
+                (int)before.Value, (int)after.Value, 0, now);
+            var zone = AppointmentPlanner.LondonZone();
+            var lines = proposals.Take(5).Select(s =>
+                (s.DiaryConflict ? "CLASH" : "CLEAR") + " — " +
+                ClinicRouting.Get(s.ClinicCode).Name + " — " +
+                TimeZoneInfo.ConvertTime(s.Starts, zone).ToString("dd MMM HH:mm") +
+                (s.Slots.Count == 2 ? " (two consecutive)" : ""));
+            result.ForeColor = Color.DarkOrange;
+            result.Text = "SIMULATION ONLY — not live NHS appointments!\r\n" +
+                string.Join("\r\n", lines) + "\r\nReal NHS availability has NOT been checked.";
+            Log("PASS", "Offline four-clinic preference ranking simulation completed; no NHS slot query.");
+        }
+        catch (Exception)
+        {
+            Log("FAIL", "Four-clinic ranking simulation failed (no NHS transaction).");
+        }
     }
 
     private async Task RunDiagnosticsAsync()
