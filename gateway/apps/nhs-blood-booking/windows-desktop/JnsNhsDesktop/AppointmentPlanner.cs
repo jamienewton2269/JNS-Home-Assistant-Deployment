@@ -5,11 +5,15 @@ namespace JnsNhsDesktop;
 public enum PatientSelection { Me, Jane, Both }
 public enum Patient { Me, Jane }
 
-public readonly record struct TimeWindow(DateTimeOffset Start, DateTimeOffset End)
+public readonly record struct TimeWindow
 {
-    public TimeWindow
+    public DateTimeOffset Start { get; }
+    public DateTimeOffset End { get; }
+    public TimeWindow(DateTimeOffset start, DateTimeOffset end)
     {
-        if (End <= Start) throw new ArgumentException("The end must be later than the start.");
+        if (end <= start) throw new ArgumentException("The end must be later than the start.");
+        Start = start;
+        End = end;
     }
     public bool Overlaps(TimeWindow other) => Start < other.End && other.Start < End;
 }
