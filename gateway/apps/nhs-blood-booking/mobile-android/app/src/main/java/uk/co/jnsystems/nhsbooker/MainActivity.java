@@ -28,7 +28,7 @@ public class MainActivity extends Activity {
     private final int COLOR = Color.rgb(106, 225, 212);
     private SharedPreferences saved;
     private AppointmentPlanner.Who pending;
-    private Spinner who, first, clinic, searchMode;
+    private Spinner who, first, clinic, searchMode, region;
     private EditText duration, gap, before, after;
     private CheckBox confirmMe, confirmJane;
     private TextView result, myCalendars, janeCalendars;
@@ -49,7 +49,7 @@ public class MainActivity extends Activity {
         scroll.addView(root); setContentView(scroll);
         text(root,"JNS / HEALTH",16, COLOR);
         text(root,"NHS blood test booking",26,Color.WHITE);
-        text(root,"Southport & Formby · NHS confirmation required",14,Color.LTGRAY);
+        text(root,"Mersey Care regional NHS booking · NHS confirmation required",14,Color.LTGRAY);
 
         text(root,"1. Who needs an appointment?",19,Color.WHITE);
         who = spinner(root,new String[]{"Just me","Just Jane","Both · consecutive appointments"});
@@ -60,14 +60,15 @@ public class MainActivity extends Activity {
         button(root,"Select Jane's authorised Google calendars",()->pick(AppointmentPlanner.Who.JANE));
         janeCalendars=text(root,"Jane's calendars: none selected",13,Color.LTGRAY);
 
-        text(root,"3. Choose search priority and location",19,Color.WHITE);
+        text(root,"3. Choose NHS region, search priority and location",19,Color.WHITE);
+        region = spinner(root,ClinicRouting.REGIONS.stream().map(r->r.name).toArray(String[]::new));
         searchMode = spinner(root,new String[]{
-            "Soonest available — check all 4 clinics",
+            "Soonest available — all clinics in selected region",
             "Preferred clinic — non-clashing times first"
         });
         clinic = spinner(root, CLINICS);
         text(root,"Real NHS availability is not yet connected. The search preview uses simulated test data.",13,Color.LTGRAY);
-        button(root,"Preview four-clinic ranking (SIMULATED)",this::previewRanking);
+        button(root,"Preview regional ranking (SIMULATED)",this::previewRanking);
         text(root,"4. Enter actual times shown on the NHS booking page",19,Color.WHITE);
         dateButton=button(root,"Date", ()->new DatePickerDialog(this,(v,y,m,d)->{
             date=LocalDate.of(y,m+1,d); dates(); invalidate();
@@ -81,7 +82,8 @@ public class MainActivity extends Activity {
         before=num(root,"Travel/preparation before (minutes)",20);
         after=num(root,"Travel afterwards (minutes)",20);
         button(root,"Open official NHS booking website",()->{
-            try { startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(NHS))); }
+            try { startActivity(new Intent(Intent.ACTION_VIEW,
+                Uri.parse(ClinicRouting.REGIONS.get(region.getSelectedItemPosition()).bookingUrl))); }
             catch(ActivityNotFoundException e) { alert("A browser is required"); }
         });
 
@@ -102,6 +104,17 @@ public class MainActivity extends Activity {
         who.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
             public void onNothingSelected(AdapterView<?> p) {}
             public void onItemSelected(AdapterView<?> p, View v,int i,long id){invalidate();}
+        });
+        region.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+            public void onNothingSelected(AdapterView<?> p) {}
+            public void onItemSelected(AdapterView<?> p,View v,int i,long id){
+                String code=ClinicRouting.REGIONS.get(i).code;
+                List<ClinicRouting.Clinic> allowed=ClinicRouting.forRegion(code);
+                clinic.setAdapter(new ArrayAdapter<String>(MainActivity.this,
+                    android.R.layout.simple_spinner_dropdown_item,
+                    allowed.stream().map(c->c.name).toArray(String[]::new)));
+                invalidate();
+            }
         });
         for(Spinner spinner : new Spinner[]{first,clinic,searchMode}) {
             spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
@@ -205,7 +218,8 @@ public class MainActivity extends Activity {
             Set<Long> myIds=selected(AppointmentPlanner.Who.ME),janeIds=selected(AppointmentPlanner.Who.JANE);
             if(w!=AppointmentPlanner.Who.JANE&&myIds.isEmpty())throw new IllegalStateException("Select my calendar first");
             if(w!=AppointmentPlanner.Who.ME&&janeIds.isEmpty())throw new IllegalStateException("Select Jane's calendar first");
-            String site=CLINICS[clinic.getSelectedItemPosition()];
+            String site=ClinicRouting.forRegion(ClinicRouting.REGIONS.get(region.getSelectedItemPosition()).code)
+                .get(clinic.getSelectedItemPosition()).name;
             AppointmentPlanner.Who firstPerson=first.getSelectedItemPosition()==0?AppointmentPlanner.Who.ME:AppointmentPlanner.Who.JANE;
             long id=++generation;result.setText("Checking Google calendars…");
             new Thread(()->{
@@ -241,9 +255,11 @@ public class MainActivity extends Activity {
             // Fixed synthetic example only: never represented as NHS appointment availability.
             Instant day=now.plus(Duration.ofDays(3));
             List<SlotSearch.Slot> slots=new ArrayList<>();
-            int[] offsets={30,10,20,40};
-            for(int i=0;i<ClinicRouting.ALL.size();i++){
-                ClinicRouting.Clinic c=ClinicRouting.ALL.get(i);
+            int[] offsets={30,10,20,40,50};
+            String regionCode=ClinicRouting.REGIONS.get(region.getSelectedItemPosition()).code;
+            List<ClinicRouting.Clinic> allowed=ClinicRouting.forRegion(regionCode);
+            for(int i=0;i<allowed.size();i++){
+                ClinicRouting.Clinic c=allowed.get(i);
                 Instant start=day.plus(Duration.ofMinutes(offsets[i]));
                 slots.add(new SlotSearch.Slot(c.code,"TEST-"+i+"A",
                     new AppointmentPlanner.Interval(start,start.plus(Duration.ofMinutes(10))),
@@ -259,9 +275,9 @@ public class MainActivity extends Activity {
             sample.put(AppointmentPlanner.Who.JANE,Collections.emptyList());
             SlotSearch.Priority priority=searchMode.getSelectedItemPosition()==0?
                 SlotSearch.Priority.SOONEST_ALL_FOUR:SlotSearch.Priority.PREFERRED_CLINIC;
-            String code=ClinicRouting.ALL.get(clinic.getSelectedItemPosition()).code;
+            String code=allowed.get(clinic.getSelectedItemPosition()).code;
             List<SlotSearch.Recommendation> output=SlotSearch.rank(slots,priority,code,patient(),
-                sample,0,0,0,now);
+                sample,0,0,0,now,regionCode);
             StringBuilder message=new StringBuilder("SIMULATED TIMES ONLY — NOT NHS BOOKINGS\\n\\n");
             for(int i=0;i<Math.min(output.size(),5);i++){
                 SlotSearch.Recommendation r=output.get(i);
