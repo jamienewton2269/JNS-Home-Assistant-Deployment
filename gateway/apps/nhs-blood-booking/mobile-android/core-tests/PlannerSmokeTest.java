@@ -37,6 +37,50 @@ public final class PlannerSmokeTest {
         fails(() -> resolveLocalTime(LocalDateTime.of(2026, 3, 29, 1, 30)));
         fails(() -> resolveLocalTime(LocalDateTime.of(2026, 10, 25, 1, 30)));
         yes(resolveLocalTime(LocalDateTime.of(2026, 11, 3, 9, 0)).equals(t));
-        System.out.println("PASS: " + assertions + " appointment planning and DST assertions");
+        yes(ClinicRouting.ALL.size()==4);
+        fails(()->ClinicRouting.get("BIRKDALE"));
+        fails(()->ClinicRouting.get("MAGHULL"));
+        java.time.Instant observed=java.time.Instant.now();
+        java.time.Instant anchor=observed.plus(java.time.Duration.ofDays(4));
+        java.util.List<SlotSearch.Slot> candidates=new java.util.ArrayList<>();
+        int[] offsets={30,10,20,40};
+        for(int i=0;i<ClinicRouting.ALL.size();i++){
+            String id=ClinicRouting.ALL.get(i).code;
+            java.time.Instant firstTime=anchor.plus(java.time.Duration.ofMinutes(offsets[i]));
+            candidates.add(new SlotSearch.Slot(id,id+"-a",
+                new Interval(firstTime,firstTime.plus(java.time.Duration.ofMinutes(10))),
+                observed,SlotSearch.Source.TEST_ONLY));
+        }
+        java.util.Map<Who,java.util.List<Interval>> twoDiaries=java.util.Map.of(Who.ME,java.util.List.of(),
+            Who.JANE,java.util.List.of());
+        var early=SlotSearch.rank(candidates,SlotSearch.Priority.SOONEST_ALL_FOUR,null,Who.ME,twoDiaries,0,0,0,observed);
+        yes(early.size()==4);
+        yes(early.get(0).clinicCode.equals("AINSDALE"));
+        yes(!early.get(0).providerObserved);
+        var preferred=SlotSearch.rank(candidates,SlotSearch.Priority.PREFERRED_CLINIC,"FORMBY",Who.ME,twoDiaries,0,0,0,observed);
+        yes(preferred.size()==1&&preferred.get(0).clinicCode.equals("FORMBY"));
+        java.util.Map<Who,java.util.List<Interval>> conflicting=java.util.Map.of(
+            Who.ME,java.util.List.of(new Interval(anchor.plus(java.time.Duration.ofMinutes(10)),
+                anchor.plus(java.time.Duration.ofMinutes(15)))));
+        var withClash=SlotSearch.rank(candidates,SlotSearch.Priority.SOONEST_ALL_FOUR,null,Who.ME,conflicting,0,0,0,observed);
+        yes(withClash.get(0).diaryClash);
+        java.util.List<SlotSearch.Slot> pairedCandidates=new java.util.ArrayList<>();
+        for(SlotSearch.Slot item:candidates){
+            pairedCandidates.add(item);
+            pairedCandidates.add(new SlotSearch.Slot(item.clinicCode,item.id+"-2",
+                new Interval(item.time.end,item.time.end.plus(java.time.Duration.ofMinutes(10))),
+                observed,SlotSearch.Source.TEST_ONLY));
+        }
+        var pairs=SlotSearch.rank(pairedCandidates,SlotSearch.Priority.SOONEST_ALL_FOUR,null,
+            Who.BOTH,twoDiaries,0,0,0,observed);
+        yes(pairs.size()==4);
+        yes(pairs.get(0).slots.size()==2);
+        fails(()->SlotSearch.rank(candidates,SlotSearch.Priority.SOONEST_ALL_FOUR,null,
+            Who.BOTH,conflicting,0,0,0,observed));
+        fails(()->SlotSearch.rank(java.util.List.of(new SlotSearch.Slot("FORMBY","old",
+            new Interval(anchor,anchor.plus(java.time.Duration.ofMinutes(10))),
+            observed.minus(java.time.Duration.ofMinutes(20)),SlotSearch.Source.OBSERVED_FROM_PROVIDER)),
+            SlotSearch.Priority.SOONEST_ALL_FOUR,null,Who.ME,twoDiaries,0,0,0,observed));
+        System.out.println("PASS: " + assertions + " appointment planning, 4-clinic search and DST assertions");
     }
 }
