@@ -1,3 +1,17 @@
+## Southport/Formby four-clinic search rules (December 2026)
+
+Mersey Care's officially published blood-test locations for this area are **Formby Clinic, Ainsdale Centre for Health and Wellbeing, Churchtown Clinic, and Southport Centre for Health and Wellbeing**. **Birkdale is not one of the four**, and Maghull belongs to a different Sefton booking route. These four clinics currently share the official entry page: https://www.merseycare.nhs.uk/bloodtestsouthportformby .
+
+The application now exposes two priorities:
+
+- **Soonest available (all four)**: rank provider-observed slots chronologically; keep the earliest slot visible even if it overlaps a Google Calendar event, clearly marking it as a clash.
+- **Preferred clinic**: filter by the selected clinic, ranking calendar-clear slots first and then showing blocked slots for comparison. The chosen clinic is not silently substituted.
+- **Me / Jane / both**: include only the selected patient calendar(s); two-person candidates require actual separate back-to-back slots at the same clinic, and both calendars must be free over the combined trip plus travel buffers.
+
+The ranking algorithms and synthetic diagnostic preview are implemented. **A provider-approved live NHS slot discovery adapter is not yet connected.** A simulated result is NOT an available NHS appointment; no bookings are submitted. The only verified URL is the official NHS page entry, not a direct clinic time-slot API.
+
+---
+
 # JNS NHS Blood Tests — Windows Desktop v0.2 (diagnostic build)
 
 Native .NET 8 WinForms desktop testing companion for the Android-first Southport & Formby NHS project. This does **not** reserve, submit, amend or cancel appointments.
