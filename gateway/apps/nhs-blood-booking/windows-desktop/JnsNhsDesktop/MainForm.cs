@@ -194,10 +194,11 @@ public sealed class MainForm : Form
     {
         var top = new FlowLayoutPanel
         {
-            Dock = DockStyle.Top, Height = 70, Padding = new Padding(10, 8, 10, 5)
+            Dock = DockStyle.Top, Height = 116, WrapContents = true, Padding = new Padding(10, 8, 10, 5)
         };
         top.Controls.Add(Btn("Run connection diagnostics", async (_, _) => await RunDiagnosticsAsync(), 275));
         top.Controls.Add(Btn("Test planner (offline)", (_, _) => RunPlannerSelfTest(), 220));
+        top.Controls.Add(Btn("Test Google calendars", async (_, _) => await TestGoogleCalendarsAsync(), 250));
         top.Controls.Add(Btn("Export redacted report", (_, _) => ExportReport(), 225));
         top.Controls.Add(Btn("Clear panel", (_, _) =>
         {
@@ -325,6 +326,35 @@ public sealed class MainForm : Form
         Log("INFO", "NHS live slot extraction: NOT IMPLEMENTED.");
         Log("INFO", "NHS submit / cancellation / calendar write-back: DISABLED.");
         SetStatus("Diagnostics completed; see results in Diagnostics tab.");
+    }
+
+    private async Task TestGoogleCalendarsAsync()
+    {
+        var window = new TimeWindow(DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddDays(7));
+        var who = (PatientSelection)patientMode.SelectedIndex;
+        if (who != PatientSelection.Jane)
+        {
+            try
+            {
+                var events = await google.ReadAsync(Patient.Me, meIds.Text, window, CancellationToken.None);
+                Log("PASS", "Google FreeBusy query for me completed (" + events.Count + " busy intervals).");
+            }
+            catch (Exception) { Log("FAIL", "Google FreeBusy query for me failed; review consent, account and calendar access."); }
+        }
+        if (who != PatientSelection.Me)
+        {
+            if (!janeConsent.Checked)
+            {
+                Log("FAIL", "Google FreeBusy query for Jane was blocked: patient permission not acknowledged.");
+                return;
+            }
+            try
+            {
+                var events = await google.ReadAsync(Patient.Jane, janeIds.Text, window, CancellationToken.None);
+                Log("PASS", "Google FreeBusy query for Jane completed (" + events.Count + " busy intervals).");
+            }
+            catch (Exception) { Log("FAIL", "Google FreeBusy query for Jane failed; review consent, account and calendar access."); }
+        }
     }
 
     private void RunPlannerSelfTest()
