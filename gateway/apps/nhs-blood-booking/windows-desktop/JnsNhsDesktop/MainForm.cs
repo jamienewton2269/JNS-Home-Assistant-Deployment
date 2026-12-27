@@ -220,12 +220,12 @@ public sealed class MainForm : Form
         {
             SetStatus("Opening Google authorisation in your browser…");
             await google.AuthorizeAsync(person, clientFile.Text, CancellationToken.None);
-            Log("PASS", $"Google OAuth authorisation completed for {person}. No tokens logged.");
+            Log("PASS", "Google OAuth authorisation completed for an authorised account. No tokens logged.");
             SetStatus("Calendar consent saved securely for current Windows user.");
         }
         catch (Exception)
         {
-            Log("FAIL", $"Google authorisation failed for {person}. Check OAuth consent and Desktop client setup.");
+            Log("FAIL", "Google authorisation failed for an account. Check OAuth consent and Desktop client setup.");
             MessageBox.Show(this, "Google authorisation unsuccessful. Check the OAuth client and account consent.", "Calendar setup");
             SetStatus("Google authorisation incomplete.");
         }
@@ -337,23 +337,23 @@ public sealed class MainForm : Form
             try
             {
                 var events = await google.ReadAsync(Patient.Me, meIds.Text, window, CancellationToken.None);
-                Log("PASS", "Google FreeBusy query for me completed (" + events.Count + " busy intervals).");
+                Log("PASS", "Google FreeBusy query for account A completed (" + events.Count + " busy intervals).");
             }
-            catch (Exception) { Log("FAIL", "Google FreeBusy query for me failed; review consent, account and calendar access."); }
+            catch (Exception) { Log("FAIL", "Google FreeBusy query for account A failed; review consent and calendar access."); }
         }
         if (who != PatientSelection.Me)
         {
             if (!janeConsent.Checked)
             {
-                Log("FAIL", "Google FreeBusy query for Jane was blocked: patient permission not acknowledged.");
+                Log("FAIL", "Google FreeBusy query for account B blocked: account permission not acknowledged.");
                 return;
             }
             try
             {
                 var events = await google.ReadAsync(Patient.Jane, janeIds.Text, window, CancellationToken.None);
-                Log("PASS", "Google FreeBusy query for Jane completed (" + events.Count + " busy intervals).");
+                Log("PASS", "Google FreeBusy query for account B completed (" + events.Count + " busy intervals).");
             }
-            catch (Exception) { Log("FAIL", "Google FreeBusy query for Jane failed; review consent, account and calendar access."); }
+            catch (Exception) { Log("FAIL", "Google FreeBusy query for account B failed; review consent and calendar access."); }
         }
     }
 
