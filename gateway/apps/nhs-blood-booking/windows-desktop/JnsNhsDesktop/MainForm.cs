@@ -13,6 +13,7 @@ public sealed class MainForm : Form
     private readonly ComboBox patientMode = DropDown("Just me", "Just Jane", "Both (consecutive)");
     private readonly ComboBox firstPerson = DropDown("Me first", "Jane first");
     private readonly ComboBox clinic = DropDown(Clinics);
+    private readonly ComboBox region = DropDown(ClinicRouting.Regions.Select(x => x.Name).ToArray());
     private readonly ComboBox searchPriority = DropDown(
         "Soonest available — all four clinics (flag calendar clashes)",
         "Preferred clinic — non-clashing appointments first");
@@ -71,6 +72,7 @@ public sealed class MainForm : Form
         Controls.Add(tabs);
         Controls.Add(status);
         BuildPlanner(book);
+        region.SelectedIndexChanged += (_, _) => RefreshClinics();
         BuildGoogleSetup(setup);
         BuildDiagnostics(diag);
         Log("INFO", "Windows application started; no NHS submissions enabled.");
@@ -137,11 +139,13 @@ public sealed class MainForm : Form
         var panel = Flow(); page.Controls.Add(panel);
         panel.Controls.Add(Heading("Choose patients and check diary conflicts"));
         panel.Controls.Add(Help("Use actual appointment times shown on the NHS website. This test app cannot read live NHS slot availability or submit bookings."));
+        panel.Controls.Add(Line("NHS service area", region));
+        panel.Controls.Add(Help("Clinic names are sourced from verified official NHS page listings. Website auto-refresh and live NHS appointment availability are not yet integrated."));
         panel.Controls.Add(Line("Who needs a blood test?", patientMode));
         panel.Controls.Add(Line("For two people, who goes first?", firstPerson));
         panel.Controls.Add(Line("Search priority", searchPriority));
         panel.Controls.Add(Line("Preferred clinic", clinic));
-        panel.Controls.Add(Help("Soonest searches Formby, Ainsdale, Churchtown and Southport; preferred clinic keeps the selected site. Live NHS slot discovery is not yet available."));
+        panel.Controls.Add(Help("Soonest ranks all clinics in the selected area; preferred clinic keeps the chosen site. Live NHS slot discovery is not yet available."));
 
         panel.Controls.Add(Line("First proposed appointment", firstSlot));
         panel.Controls.Add(Line("Minutes per appointment", minutes));
@@ -288,9 +292,21 @@ public sealed class MainForm : Form
 
     private void OpenNhs()
     {
-        var selected = ClinicRouting.All[clinic.SelectedIndex];
+        var selected = ClinicRouting.ForRegion(SelectedRegionCode)[clinic.SelectedIndex];
         var url = ClinicRouting.VerifiedBookingEntry(selected.Code).ToString();
         Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+    }
+
+    private string SelectedRegionCode => ClinicRouting.Regions[region.SelectedIndex].Code;
+
+    private void RefreshClinics()
+    {
+        var choices = ClinicRouting.ForRegion(SelectedRegionCode);
+        clinic.Items.Clear();
+        clinic.Items.AddRange(choices.Select(x => x.Name).ToArray());
+        if (clinic.Items.Count > 0) clinic.SelectedIndex = 0;
+        result.Text = "NHS region changed. Recheck the diary for this area; no NHS availability has been checked.";
+        Log("INFO", "Selected NHS service area and refreshed local official clinic directory.");
     }
 
     private void PreviewRanking()
@@ -303,10 +319,11 @@ public sealed class MainForm : Form
             var baseTime = now.Date.AddDays(4).AddHours(10);
             var anchor = new DateTimeOffset(baseTime, TimeSpan.Zero);
             var observations = new List<ObservedSlot>();
-            var offsets = new[] { 40, 20, 30, 10 };
-            for (int i = 0; i < ClinicRouting.All.Count; i++)
+            var offsets = new[] { 40, 20, 30, 10, 50 };
+            var chosenClinics = ClinicRouting.ForRegion(SelectedRegionCode);
+            for (int i = 0; i < chosenClinics.Count; i++)
             {
-                var route = ClinicRouting.All[i];
+                var route = chosenClinics[i];
                 var start = anchor.AddMinutes(offsets[i]);
                 observations.Add(new ObservedSlot(route.Code, $"SIM-{i}-A",
                     new TimeWindow(start, start.AddMinutes((int)minutes.Value)), now,
@@ -324,10 +341,10 @@ public sealed class MainForm : Form
             };
             var priority = searchPriority.SelectedIndex == 0
                 ? SearchPriority.SoonestAnyClinic : SearchPriority.PreferredClinic;
-            var selectedCode = ClinicRouting.All[clinic.SelectedIndex].Code;
+            var selectedCode = chosenClinics[clinic.SelectedIndex].Code;
             var proposals = SlotSearch.Rank(observations, priority, selectedCode,
                 (PatientSelection)patientMode.SelectedIndex, busy,
-                (int)before.Value, (int)after.Value, 0, now);
+                (int)before.Value, (int)after.Value, 0, now, SelectedRegionCode);
             var zone = AppointmentPlanner.LondonZone();
             var lines = proposals.Take(5).Select(s =>
                 (s.DiaryConflict ? "CLASH" : "CLEAR") + " — " +
@@ -337,7 +354,7 @@ public sealed class MainForm : Form
             result.ForeColor = Color.DarkOrange;
             result.Text = "SIMULATION ONLY — not live NHS appointments!\r\n" +
                 string.Join("\r\n", lines) + "\r\nReal NHS availability has NOT been checked.";
-            Log("PASS", "Offline four-clinic preference ranking simulation completed; no NHS slot query.");
+            Log("PASS", "Regional clinic ranking simulation completed; no live NHS slot query.");
         }
         catch (Exception)
         {
