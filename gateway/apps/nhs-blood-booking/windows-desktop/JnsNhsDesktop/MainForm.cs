@@ -153,7 +153,7 @@ public sealed class MainForm : Form
         buttons.Controls.Add(Btn("Open official NHS booking site", (_, _) => OpenNhs(), 287));
         buttons.Controls.Add(Btn("Run diagnostics", async (_, _) => await RunDiagnosticsAsync(), 210));
         panel.Controls.Add(buttons);
-        panel.Controls.Add(Btn("Preview 4-clinic search logic (SIMULATED)", () => PreviewRanking(), 380));
+        panel.Controls.Add(Btn("Preview 4-clinic search logic (SIMULATED)", (_, _) => PreviewRanking(), 380));
         panel.Controls.Add(result);
         panel.Controls.Add(Help("A clear diary does NOT confirm NHS availability. Book separately on the NHS site; two appointments may require two separate confirmations."));
     }
