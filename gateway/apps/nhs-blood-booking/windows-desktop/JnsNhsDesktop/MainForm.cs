@@ -22,7 +22,7 @@ public sealed class MainForm : Form
         Text = "Official NHS clinic catalogue not yet refreshed on this Windows computer."
     };
     private readonly ComboBox searchPriority = DropDown(
-        "Soonest available — all four clinics (flag calendar clashes)",
+        "Soonest available — all clinics in selected area",
         "Preferred clinic — non-clashing appointments first");
     private readonly DateTimePicker firstSlot = new()
     {
@@ -533,7 +533,7 @@ public sealed class MainForm : Form
         File.WriteAllLines(dialog.FileName, new[]
         {
             "JNS NHS Blood Tests — diagnostic report (no patient names, clinical records or credentials)",
-            "App version: 0.2.0",
+            "App version: 0.4.0",
             "This application did not submit, cancel or confirm any NHS appointment.",
             ""
         }.Concat(lines), Encoding.UTF8);
