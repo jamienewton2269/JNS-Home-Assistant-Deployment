@@ -47,6 +47,7 @@ jobs:
             app/src/main/java/uk/co/jnsystems/nhsbooker/AppointmentPlanner.java \
             app/src/main/java/uk/co/jnsystems/nhsbooker/ClinicRouting.java \
             app/src/main/java/uk/co/jnsystems/nhsbooker/SlotSearch.java \
+            app/src/main/java/uk/co/jnsystems/nhsbooker/OfficialClinicDiscovery.java \
             core-tests/PlannerSmokeTest.java
           java -cp /tmp/jns-nhs-test PlannerSmokeTest
       - name: Build unsigned-for-release Android debug APK
