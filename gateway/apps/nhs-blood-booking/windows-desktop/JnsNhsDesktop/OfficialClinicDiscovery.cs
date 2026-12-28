@@ -27,12 +27,8 @@ public static class OfficialClinicDiscovery
         AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
     }) { Timeout = TimeSpan.FromSeconds(16) };
 
-    private static string ExpectedWidget(string regionCode) => regionCode switch
-    {
-        ClinicRouting.DefaultRegion => "southportandformby.simplybook.cc",
-        ClinicRouting.SouthSeftonRegion => "southsefton.simplybook.cc",
-        _ => throw new ArgumentException("Unknown NHS booking region.")
-    };
+    private static string ExpectedWidget(string regionCode) =>
+        ClinicRouting.GetRegion(regionCode).BookingWidgetHost;
 
     private static string ExpectedHeading(string regionCode) => regionCode switch
     {
