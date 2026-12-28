@@ -32,6 +32,8 @@ jobs:
           dotnet-version: '8.0.x'
       - name: Run offline scheduling tests
         run: dotnet run --project PlannerTests/PlannerTests.csproj --configuration Release
+      - name: Confirm current official NHS clinic tables and SimplyBook provider mapping (read-only)
+        run: dotnet run --project PlannerTests/PlannerTests.csproj --configuration Release -- --probe-live
       - name: Restore desktop dependencies
         run: dotnet restore JnsNhsDesktop/JnsNhsDesktop.csproj
       - name: Publish portable self-contained Windows x64 executable
