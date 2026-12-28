@@ -75,5 +75,15 @@ def inspect():
             print("CLINIC_SECTION",text[m.start():m.start()+850])
         else:
             print("SECTION_HEADING_NOT_FOUND")
+        # Diagnostic HTML contains only a public page excerpt, not patient data.
+        raw_text=raw.decode("utf-8",errors="replace")
+        for clinic_name in names[:1]:
+            snippets=[m.start() for m in re.finditer(re.escape(clinic_name),raw_text,re.I)]
+            print("CLINIC_HTML_MATCHES",clinic_name,len(snippets))
+            if snippets:
+                print("CLINIC_HTML_NEAR_END",raw_text[max(0,snippets[-1]-400):snippets[-1]+550].replace("\\n"," ")[:950])
+        pos=raw_text.lower().find('blood test sites')
+        if pos>=0:
+            print("SITE_SECTION_HTML",raw_text[max(0,pos-100):pos+2500].replace("\\n"," ")[:2550])
 if __name__=="__main__":
     inspect()
