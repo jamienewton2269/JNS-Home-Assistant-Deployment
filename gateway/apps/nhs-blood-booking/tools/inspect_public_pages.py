@@ -104,6 +104,8 @@ def inspect():
                 print("BOOKING_PROVIDER",region,host,"HTTP",response.status,
                       "FINAL_HOST",urlsplit(response.geturl()).hostname,"BYTES",len(raw),
                       "TITLE",title_text)
+                if len(raw)<500:
+                    print("BOOKING_ENTRY_PUBLIC_HTML",host,html.replace("\\n"," ").replace("\\r"," ")[:500])
                 for keyword in ("service", "provider", "calendar", "iframe", "booking", "available"):
                     print("BOOKING_HTML_MARKER",host,keyword,keyword in html.lower())
         except Exception as e:
