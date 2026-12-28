@@ -1,0 +1,26 @@
+name: JNS NHS passive public booking widget inspection
+on:
+  push:
+    branches:
+      - feature/nhs-blood-booking-v0.1
+    paths:
+      - 'gateway/apps/nhs-blood-booking/tools/inspect_widget_frames.py'
+      - '.github/workflows/jns-nhs-browser-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-browser-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test-only Playwright browser
+        run: |
+          python -m pip install 'playwright>=1.50,<2'
+          python -m playwright install --with-deps chromium
+      - name: Passive inspection of public NHS SimplyBook booking frames
+        run: python gateway/apps/nhs-blood-booking/tools/inspect_widget_frames.py
