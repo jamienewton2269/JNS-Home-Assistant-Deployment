@@ -155,4 +155,64 @@ Reject(() => SlotSearch.Rank(seftonObserved, SearchPriority.SoonestAnyClinic, nu
     PatientSelection.Me, free, currentTime: observed, regionCode: ClinicRouting.DefaultRegion),
     "prevent cross-region candidate injection");
 
-Console.WriteLine($"PASS: {count} planner and regional NHS directory tests (paired, calendars, DST)");
+
+string Fixture(string region, params string[] names)
+{
+    var heading = region == ClinicRouting.DefaultRegion
+        ? "Southport and Formby blood test sites"
+        : "Sefton blood test sites";
+    var widget = region == ClinicRouting.DefaultRegion
+        ? "southportandformby.simplybook.cc" : "southsefton.simplybook.cc";
+    return "<html><script src=\"https://" + widget + "/v2/widget/widget.js\"></script>" +
+           "<h3><strong>" + heading + "&nbsp;</strong></h3><div><table><tbody>" +
+           string.Concat(names.Select(n =>
+               "<tr><td><p><strong>" + n + "</strong><br/>Street<br/>Town<br/>L37 4AY</p>" +
+               "<p><a>View access guide</a></p></td></tr>")) +
+           "</tbody></table></div></html>";
+}
+
+void RejectClinicPage(Action test, string name)
+{
+    count++;
+    try { test(); }
+    catch (InvalidDataException) { return; }
+    throw new Exception("FAILED: invalid NHS public page accepted: " + name);
+}
+var fixtureN = Fixture(ClinicRouting.DefaultRegion, 
+    "Ainsdale Centre for Health and Wellbeing", "Churchtown Clinic",
+    "Formby Clinic", "Southport Centre for Health &amp; Wellbeing");
+var fixtureS = Fixture(ClinicRouting.SouthSeftonRegion,
+    "Bootle Health Centre", "Maghull Health Centre", "Netherton Health Centre",
+    "Prince Street Family Health Centre", "Sefton Road Family Health Clinic");
+var decodedN = OfficialClinicDiscovery.Parse(fixtureN, ClinicRouting.DefaultRegion, observed);
+Assert(decodedN.ConfirmedClinics.Count == 4, "NHS public page parser: four North Sefton sites");
+Assert(decodedN.ConfirmedClinics[0].Code == "AINSDALE", "NHS public page order preserved");
+Assert(decodedN.ConfirmedClinics[3].Code == "SOUTHPORT", "HTML-encoded ampersand normalized");
+var decodedS = OfficialClinicDiscovery.Parse(fixtureS, ClinicRouting.SouthSeftonRegion, observed);
+Assert(decodedS.ConfirmedClinics.Count == 5, "South Sefton clinic parser five sites");
+Assert(decodedS.ConfirmedWidgetHost == "southsefton.simplybook.cc", "South Sefton provider source verified");
+var fewer = OfficialClinicDiscovery.Parse(Fixture(ClinicRouting.DefaultRegion, "Formby Clinic"),
+    ClinicRouting.DefaultRegion, observed);
+Assert(fewer.ConfirmedClinics.Count == 1, "removed clinics no longer offered after site refresh");
+RejectClinicPage(() => OfficialClinicDiscovery.Parse(fixtureN.Replace("southportandformby.simplybook.cc",
+    "untrusted.simplybook.cc"), ClinicRouting.DefaultRegion, observed), "provider mismatch");
+RejectClinicPage(() => OfficialClinicDiscovery.Parse(fixtureN.Replace("<table>", "<div>")
+    .Replace("</table>", "</div>"), ClinicRouting.DefaultRegion, observed), "missing listing table");
+RejectClinicPage(() => OfficialClinicDiscovery.Parse(Fixture(ClinicRouting.SouthSeftonRegion,
+    "Bootle Health Centre", "Unexpected New Clinic"), ClinicRouting.SouthSeftonRegion, observed),
+    "unknown new clinic must require operator review");
+RejectClinicPage(() => OfficialClinicDiscovery.Parse(fixtureS, ClinicRouting.DefaultRegion, observed),
+    "wrong-region source rejected");
+
+// CI can perform two read-only live NHS page checks; no patient data or booking calls.
+if (args.Contains("--probe-live", StringComparer.Ordinal))
+{
+    foreach (var region in ClinicRouting.Regions)
+    {
+        var live = await OfficialClinicDiscovery.FetchAsync(region.Code);
+        Console.WriteLine($"PASS: live {region.Name} provider clinic listing: " +
+            $"{live.ConfirmedClinics.Count} clinic(s), provider {live.ConfirmedWidgetHost}");
+    }
+}
+
+Console.WriteLine($"PASS: {count} planner, clinical directory parsing and regional tests");
