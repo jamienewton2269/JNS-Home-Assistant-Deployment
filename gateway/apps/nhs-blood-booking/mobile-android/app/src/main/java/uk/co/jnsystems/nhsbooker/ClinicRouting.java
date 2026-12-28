@@ -13,12 +13,14 @@ public final class ClinicRouting {
     public static final String DEFAULT_REGION = "SOUTHPORT_FORMBY";
     public static final String SOUTH_SEFTON = "SOUTH_SEFTON";
     public static final class Region {
-        public final String code,name,bookingUrl;
-        public Region(String code,String name,String url){this.code=code;this.name=name;this.bookingUrl=url;}
+        public final String code,name,bookingUrl,widgetHost;
+        public Region(String code,String name,String url,String widget){
+            this.code=code;this.name=name;this.bookingUrl=url;this.widgetHost=widget;
+        }
     }
     public static final List<Region> REGIONS=Collections.unmodifiableList(Arrays.asList(
-        new Region(DEFAULT_REGION,"Southport and Formby",NHS_BOOKING_PAGE),
-        new Region(SOUTH_SEFTON,"South Sefton",SOUTH_SEFTON_BOOKING_PAGE)
+        new Region(DEFAULT_REGION,"Southport and Formby",NHS_BOOKING_PAGE,"southportandformby.simplybook.cc"),
+        new Region(SOUTH_SEFTON,"South Sefton",SOUTH_SEFTON_BOOKING_PAGE,"southsefton.simplybook.cc")
     ));
     public static final class Clinic {
         public final String code,name,region;
