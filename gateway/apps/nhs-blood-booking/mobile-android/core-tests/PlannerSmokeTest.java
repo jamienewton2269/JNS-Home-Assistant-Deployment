@@ -3,6 +3,7 @@ import java.util.*;
 import uk.co.jnsystems.nhsbooker.AppointmentPlanner;
 import uk.co.jnsystems.nhsbooker.ClinicRouting;
 import uk.co.jnsystems.nhsbooker.SlotSearch;
+import uk.co.jnsystems.nhsbooker.OfficialClinicDiscovery;
 import static uk.co.jnsystems.nhsbooker.AppointmentPlanner.*;
 
 public final class PlannerSmokeTest {
@@ -12,6 +13,20 @@ public final class PlannerSmokeTest {
         assertions++;
         try { f.run(); } catch (IllegalArgumentException | IllegalStateException expected) { return; }
         throw new AssertionError("Expected rejection test " + assertions);
+    }
+    private static String fixture(String region, String... names){
+        String host=region.equals(ClinicRouting.DEFAULT_REGION)?
+            "southportandformby.simplybook.cc":"southsefton.simplybook.cc";
+        String heading=region.equals(ClinicRouting.DEFAULT_REGION)?
+            "Southport and Formby blood test sites":"Sefton blood test sites";
+        StringBuilder html=new StringBuilder("<html><script src='https://"+host+
+            "/v2/widget/widget.js'></script><h3><strong>"+heading+"&nbsp;</strong></h3>"+
+            "<div><table><tbody>");
+        for(String name:names){
+            html.append("<tr><td><p><strong>").append(name)
+                .append("</strong><br/>Street<br/>PR9 0PY</p></td></tr>");
+        }
+        return html.append("</tbody></table></div></html>").toString();
     }
     public static void main(String[] args) {
         Instant t = Instant.parse("2026-11-03T09:00:00Z");
@@ -108,6 +123,29 @@ public final class PlannerSmokeTest {
         yes(southPreferred.size()==1&&southPreferred.get(0).clinicCode.equals("BOOTLE"));
         fails(()->SlotSearch.rank(seftonSlots,SlotSearch.Priority.SOONEST_ALL_FOUR,
             null,Who.ME,twoDiaries,0,0,0,observed,ClinicRouting.DEFAULT_REGION));
-        System.out.println("PASS: " + assertions + " appointment planning, two region clinic catalogs and DST assertions");
+        
+        String southportFixture=fixture(ClinicRouting.DEFAULT_REGION,
+            "Ainsdale Centre for Health and Wellbeing", "Churchtown Clinic",
+            "Formby Clinic", "Southport Centre for Health &amp; Wellbeing");
+        String seftonFixture=fixture(ClinicRouting.SOUTH_SEFTON,
+            "Bootle Health Centre", "Maghull Health Centre", "Netherton Health Centre",
+            "Prince Street Family Health Centre", "Sefton Road Family Health Clinic");
+        var parsedA=OfficialClinicDiscovery.parse(southportFixture,ClinicRouting.DEFAULT_REGION,observed);
+        yes(parsedA.clinics.size()==4);
+        yes(parsedA.clinics.get(3).code.equals("SOUTHPORT"));
+        var parsedB=OfficialClinicDiscovery.parse(seftonFixture,ClinicRouting.SOUTH_SEFTON,observed);
+        yes(parsedB.clinics.size()==5);
+        yes(parsedB.widgetHost.equals("southsefton.simplybook.cc"));
+        var reduced=OfficialClinicDiscovery.parse(fixture(ClinicRouting.DEFAULT_REGION,"Formby Clinic"),
+            ClinicRouting.DEFAULT_REGION,observed);
+        yes(reduced.clinics.size()==1);
+        fails(()->OfficialClinicDiscovery.parse(southportFixture.replace(
+            "southportandformby.simplybook.cc","bad.simplybook.cc"),ClinicRouting.DEFAULT_REGION,observed));
+        fails(()->OfficialClinicDiscovery.parse(southportFixture.replace("<table>","<div>")
+            .replace("</table>","</div>"),ClinicRouting.DEFAULT_REGION,observed));
+        fails(()->OfficialClinicDiscovery.parse(fixture(ClinicRouting.SOUTH_SEFTON,
+            "Bootle Health Centre","Unknown Blood Clinic"),ClinicRouting.SOUTH_SEFTON,observed));
+        fails(()->OfficialClinicDiscovery.parse(seftonFixture,ClinicRouting.DEFAULT_REGION,observed));
+        System.out.println("PASS: " + assertions + " appointment planning, NHS public clinic parser and region safety checks");
     }
 }
