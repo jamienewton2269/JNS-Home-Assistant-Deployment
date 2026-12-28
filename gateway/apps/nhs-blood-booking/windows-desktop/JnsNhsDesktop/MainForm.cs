@@ -456,6 +456,8 @@ public sealed class MainForm : Form
         catch (Exception) { Log("WARN", "Official NHS clinic-page check failed; bundled locations only."); }
         Log("INFO", "Google FreeBusy: use the setup tab to authorise each person and planner to test live calendar access.");
         Log("INFO", "NHS live slot extraction: NOT IMPLEMENTED.");
+        Log("INFO", "SimplyBook provider domains are verified from the NHS website; automated browsing in CI met a verification challenge.");
+        Log("INFO", "Supported SimplyBook availability APIs require a service-provider-authorised API key, which has not been supplied.");
         Log("INFO", "NHS submit / cancellation / calendar write-back: DISABLED.");
         SetStatus("Diagnostics completed; see results in Diagnostics tab.");
     }
