@@ -1,3 +1,13 @@
+## 28 December 2026 — live public NHS clinic table verification
+
+Both Android and Windows now download and parse the **public NHS clinic table** for the selected service area directly from the two pinned `merseycare.nhs.uk` pages. The parser validates the matching SimplyBook provider host, clinic names, and region, rejecting unknown changes and retaining the verified bundled list if the refresh fails. Both apps provide a manual refresh and also refresh after a region change. GitHub Windows CI verifies the actual current NHS pages without patient details.
+
+Provider domains observed in NHS page scripts: `southportandformby.simplybook.cc` and `southsefton.simplybook.cc`.
+
+**Still not implemented:** real appointment-slot extraction, medical form submission, unattended booking, or confirmation retrieval. The test search preview remains simulated. Clinic presence on a public NHS page must not be presented as live availability.
+
+---
+
 # NHS service-area selection (updated December 2026)
 
 The Windows and Android companion apps now offer **Southport and Formby** (4 clinics) or **South Sefton** (5 clinics), with clinic choices and official NHS entry URLs changing to match the chosen region. The source listings were checked against Mersey Care's two public booking pages on **27 December 2026**.
