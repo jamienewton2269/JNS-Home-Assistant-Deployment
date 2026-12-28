@@ -20,7 +20,7 @@ public static class ClinicRouting
     public static readonly IReadOnlyList<RegionRoute> Regions = new[]
     {
         new RegionRoute(DefaultRegion, "Southport and Formby", BookingPage, new DateOnly(2026, 12, 27), "southportandformby.simplybook.cc"),
-        new RegionRoute(SouthSeftonRegion, "South Sefton", SouthSeftonBookingPage, new DateOnly(2026, 12, 27))
+        new RegionRoute(SouthSeftonRegion, "South Sefton", SouthSeftonBookingPage, new DateOnly(2026, 12, 27), "southsefton.simplybook.cc")
     };
 
     public static readonly IReadOnlyList<ClinicRoute> All = new[]
