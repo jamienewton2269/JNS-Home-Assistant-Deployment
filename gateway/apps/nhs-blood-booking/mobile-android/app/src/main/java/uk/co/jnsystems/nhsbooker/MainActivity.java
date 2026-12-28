@@ -29,6 +29,9 @@ public class MainActivity extends Activity {
     private SharedPreferences saved;
     private AppointmentPlanner.Who pending;
     private Spinner who, first, clinic, searchMode, region;
+    private List<ClinicRouting.Clinic> activeClinics = ClinicRouting.ALL;
+    private TextView clinicSource;
+    private int clinicRefreshGeneration = 0;
     private EditText duration, gap, before, after;
     private CheckBox confirmMe, confirmJane;
     private TextView result, myCalendars, janeCalendars;
@@ -67,6 +70,9 @@ public class MainActivity extends Activity {
             "Preferred clinic — non-clashing times first"
         });
         clinic = spinner(root, CLINICS);
+        clinicSource = text(root,"Using verified bundled clinic list; NHS web refresh pending.",13,Color.LTGRAY);
+        button(root,"Refresh clinics from official NHS website",this::refreshClinicList);
+        text(root,"Only clinic names are downloaded, never patient or calendar data. Live NHS appointment times remain unavailable.",13,Color.LTGRAY);
         text(root,"Real NHS availability is not yet connected. The search preview uses simulated test data.",13,Color.LTGRAY);
         button(root,"Preview regional ranking (SIMULATED)",this::previewRanking);
         text(root,"4. Enter actual times shown on the NHS booking page",19,Color.WHITE);
@@ -110,10 +116,10 @@ public class MainActivity extends Activity {
             public void onItemSelected(AdapterView<?> p,View v,int i,long id){
                 String code=ClinicRouting.REGIONS.get(i).code;
                 List<ClinicRouting.Clinic> allowed=ClinicRouting.forRegion(code);
-                clinic.setAdapter(new ArrayAdapter<String>(MainActivity.this,
-                    android.R.layout.simple_spinner_dropdown_item,
-                    allowed.stream().map(c->c.name).toArray(String[]::new)));
+                showClinicChoices(allowed);
+                clinicSource.setText("Using bundled clinic list; checking official NHS website…");
                 invalidate();
+                refreshClinicList();
             }
         });
         for(Spinner spinner : new Spinner[]{first,clinic,searchMode}) {
@@ -218,8 +224,9 @@ public class MainActivity extends Activity {
             Set<Long> myIds=selected(AppointmentPlanner.Who.ME),janeIds=selected(AppointmentPlanner.Who.JANE);
             if(w!=AppointmentPlanner.Who.JANE&&myIds.isEmpty())throw new IllegalStateException("Select my calendar first");
             if(w!=AppointmentPlanner.Who.ME&&janeIds.isEmpty())throw new IllegalStateException("Select Jane's calendar first");
-            String site=ClinicRouting.forRegion(ClinicRouting.REGIONS.get(region.getSelectedItemPosition()).code)
-                .get(clinic.getSelectedItemPosition()).name;
+            if(clinic.getSelectedItemPosition()<0||clinic.getSelectedItemPosition()>=activeClinics.size())
+                throw new IllegalStateException("No verified NHS clinic is selected");
+            String site=activeClinics.get(clinic.getSelectedItemPosition()).name;
             AppointmentPlanner.Who firstPerson=first.getSelectedItemPosition()==0?AppointmentPlanner.Who.ME:AppointmentPlanner.Who.JANE;
             long id=++generation;result.setText("Checking Google calendars…");
             new Thread(()->{
@@ -249,6 +256,46 @@ public class MainActivity extends Activity {
             },"jns-google-calendar-check").start();
         }catch(IllegalArgumentException|IllegalStateException e){alert(e.getMessage());}
     }
+    private void showClinicChoices(List<ClinicRouting.Clinic> choices){
+        String previous=clinic.getSelectedItemPosition()>=0&&clinic.getSelectedItemPosition()<activeClinics.size()?
+            activeClinics.get(clinic.getSelectedItemPosition()).code:null;
+        activeClinics=choices;
+        String[] names=choices.stream().map(c->c.name).toArray(String[]::new);
+        clinic.setAdapter(new ArrayAdapter<String>(this,
+            android.R.layout.simple_spinner_dropdown_item,names));
+        int index=0;
+        if(previous!=null){
+            for(int i=0;i<choices.size();i++)if(choices.get(i).code.equals(previous))index=i;
+        }
+        if(names.length>0)clinic.setSelection(index);
+        invalidate();
+    }
+    private void refreshClinicList(){
+        final int request=++clinicRefreshGeneration;
+        final String code=ClinicRouting.REGIONS.get(region.getSelectedItemPosition()).code;
+        clinicSource.setText("Reading NHS clinic locations over HTTPS…");
+        new Thread(()->{
+            try{
+                OfficialClinicDiscovery.Result verified=OfficialClinicDiscovery.fetch(code);
+                runOnUiThread(()->{
+                    if(request!=clinicRefreshGeneration||isFinishing()||isDestroyed())return;
+                    if(!ClinicRouting.REGIONS.get(region.getSelectedItemPosition()).code.equals(code))return;
+                    showClinicChoices(verified.clinics);
+                    clinicSource.setText("Clinic list checked directly against official NHS webpage: "+
+                        verified.clinics.size()+" verified site(s)."+
+                        " No live appointment availability loaded.");
+                });
+            }catch(Exception e){
+                runOnUiThread(()->{
+                    if(request!=clinicRefreshGeneration||isFinishing()||isDestroyed())return;
+                    if(!ClinicRouting.REGIONS.get(region.getSelectedItemPosition()).code.equals(code))return;
+                    clinicSource.setText("NHS page could not be verified. Using bundled NHS clinic list;"+
+                        " any new clinic needs review.");
+                });
+            }
+        },"jns-public-nhs-clinic-refresh").start();
+    }
+
     private void previewRanking(){
         try{
             Instant now=Instant.now();
@@ -257,7 +304,7 @@ public class MainActivity extends Activity {
             List<SlotSearch.Slot> slots=new ArrayList<>();
             int[] offsets={30,10,20,40,50};
             String regionCode=ClinicRouting.REGIONS.get(region.getSelectedItemPosition()).code;
-            List<ClinicRouting.Clinic> allowed=ClinicRouting.forRegion(regionCode);
+            List<ClinicRouting.Clinic> allowed=activeClinics;
             for(int i=0;i<allowed.size();i++){
                 ClinicRouting.Clinic c=allowed.get(i);
                 Instant start=day.plus(Duration.ofMinutes(offsets[i]));
