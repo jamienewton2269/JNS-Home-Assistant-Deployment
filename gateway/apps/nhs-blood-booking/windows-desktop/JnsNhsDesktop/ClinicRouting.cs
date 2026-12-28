@@ -7,7 +7,8 @@ namespace JnsNhsDesktop;
 /// </summary>
 public sealed record ClinicRoute(string Code, string Name, string BookingEntryUrl, string Area,
                                  string RegionCode = "SOUTHPORT_FORMBY");
-public sealed record RegionRoute(string Code, string Name, string OfficialPage, DateOnly VerifiedOn);
+public sealed record RegionRoute(string Code, string Name, string OfficialPage, DateOnly VerifiedOn,
+                                 string BookingWidgetHost);
 
 public static class ClinicRouting
 {
@@ -18,7 +19,7 @@ public static class ClinicRouting
 
     public static readonly IReadOnlyList<RegionRoute> Regions = new[]
     {
-        new RegionRoute(DefaultRegion, "Southport and Formby", BookingPage, new DateOnly(2026, 12, 27)),
+        new RegionRoute(DefaultRegion, "Southport and Formby", BookingPage, new DateOnly(2026, 12, 27), "southportandformby.simplybook.cc"),
         new RegionRoute(SouthSeftonRegion, "South Sefton", SouthSeftonBookingPage, new DateOnly(2026, 12, 27))
     };
 
