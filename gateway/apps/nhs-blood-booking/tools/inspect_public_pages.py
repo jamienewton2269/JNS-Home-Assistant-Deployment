@@ -85,5 +85,28 @@ def inspect():
         pos=raw_text.lower().find('blood test sites')
         if pos>=0:
             print("SITE_SECTION_HTML",raw_text[max(0,pos-100):pos+2500].replace("\\n"," ")[:2550])
+    # One public, anonymous GET per verified SimplyBook host. No patient records,
+    # authentication, clicks, POSTs or appointment API calls.
+    for region, host in (("Southport/Formby","southportandformby.simplybook.cc"),
+                         ("South Sefton","southsefton.simplybook.cc")):
+        url="https://"+host+"/v2/"
+        req=Request(url,headers={"User-Agent":"JNS-NHS-Diagnostics/0.1",
+                                 "Accept":"text/html"})
+        try:
+            with client.open(req,timeout=18) as response:
+                raw=response.read(400001)
+                if len(raw)>400000:
+                    print("BOOKING_PROVIDER",region,host,"response exceeded 400kB")
+                    continue
+                html=raw.decode("utf-8",errors="replace")
+                title=re.search(r'<title[^>]*>(.*?)</title>',html,re.I|re.S)
+                title_text=re.sub("<[^>]*>"," ",title.group(1))[:80] if title else "(none)"
+                print("BOOKING_PROVIDER",region,host,"HTTP",response.status,
+                      "FINAL_HOST",urlsplit(response.geturl()).hostname,"BYTES",len(raw),
+                      "TITLE",title_text)
+                for keyword in ("service", "provider", "calendar", "iframe", "booking", "available"):
+                    print("BOOKING_HTML_MARKER",host,keyword,keyword in html.lower())
+        except Exception as e:
+            print("BOOKING_PROVIDER_UNAVAILABLE",region,host,type(e).__name__)
 if __name__=="__main__":
     inspect()
