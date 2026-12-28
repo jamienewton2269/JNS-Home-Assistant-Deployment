@@ -14,6 +14,13 @@ public sealed class MainForm : Form
     private readonly ComboBox firstPerson = DropDown("Me first", "Jane first");
     private readonly ComboBox clinic = DropDown(Clinics);
     private readonly ComboBox region = DropDown(ClinicRouting.Regions.Select(x => x.Name).ToArray());
+    private IReadOnlyList<ClinicRoute> currentClinics = ClinicRouting.All;
+    private readonly Label clinicSourceStatus = new()
+    {
+        AutoSize = true, MaximumSize = new Size(850, 0),
+        ForeColor = Color.FromArgb(58, 91, 114),
+        Text = "Official NHS clinic catalogue not yet refreshed on this Windows computer."
+    };
     private readonly ComboBox searchPriority = DropDown(
         "Soonest available — all four clinics (flag calendar clashes)",
         "Preferred clinic — non-clashing appointments first");
@@ -57,7 +64,7 @@ public sealed class MainForm : Form
 
     public MainForm()
     {
-        Text = "JNS NHS Blood Tests — Windows Test & Diagnostics v0.2";
+        Text = "JNS NHS Blood Tests — Windows Test & Diagnostics v0.4";
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(970, 720);
         Size = new Size(1050, 820);
@@ -75,6 +82,7 @@ public sealed class MainForm : Form
         region.SelectedIndexChanged += (_, _) => RefreshClinics();
         BuildGoogleSetup(setup);
         BuildDiagnostics(diag);
+        _ = RefreshClinicsAsync();
         Log("INFO", "Windows application started; no NHS submissions enabled.");
         Log("INFO", "All appointment times are proposals, not verified NHS availability.");
     }
@@ -140,7 +148,9 @@ public sealed class MainForm : Form
         panel.Controls.Add(Heading("Choose patients and check diary conflicts"));
         panel.Controls.Add(Help("Use actual appointment times shown on the NHS website. This test app cannot read live NHS slot availability or submit bookings."));
         panel.Controls.Add(Line("NHS service area", region));
-        panel.Controls.Add(Help("Clinic names are sourced from verified official NHS page listings. Website auto-refresh and live NHS appointment availability are not yet integrated."));
+        panel.Controls.Add(Help("Clinic names refresh from the official NHS clinic table. An unrecognised or unreachable source falls back to the bundled list; this is not a live appointment search."));
+        panel.Controls.Add(clinicSourceStatus);
+        panel.Controls.Add(Btn("Refresh clinic list from official NHS website", async (_, _) => await RefreshClinicsAsync(), 380));
         panel.Controls.Add(Line("Who needs a blood test?", patientMode));
         panel.Controls.Add(Line("For two people, who goes first?", firstPerson));
         panel.Controls.Add(Line("Search priority", searchPriority));
@@ -292,21 +302,61 @@ public sealed class MainForm : Form
 
     private void OpenNhs()
     {
-        var selected = ClinicRouting.ForRegion(SelectedRegionCode)[clinic.SelectedIndex];
+        if (clinic.SelectedIndex < 0 || clinic.SelectedIndex >= currentClinics.Count)
+            throw new InvalidOperationException("No NHS clinic is selected.");
+        var selected = currentClinics[clinic.SelectedIndex];
         var url = ClinicRouting.VerifiedBookingEntry(selected.Code).ToString();
         Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
     }
 
     private string SelectedRegionCode => ClinicRouting.Regions[region.SelectedIndex].Code;
 
-    private void RefreshClinics()
+    private void ApplyClinics(IReadOnlyList<ClinicRoute> choices)
     {
-        var choices = ClinicRouting.ForRegion(SelectedRegionCode);
+        var priorCode = clinic.SelectedIndex >= 0 && clinic.SelectedIndex < currentClinics.Count
+            ? currentClinics[clinic.SelectedIndex].Code : null;
+        currentClinics = choices;
         clinic.Items.Clear();
         clinic.Items.AddRange(choices.Select(x => x.Name).ToArray());
-        if (clinic.Items.Count > 0) clinic.SelectedIndex = 0;
-        result.Text = "NHS region changed. Recheck the diary for this area; no NHS availability has been checked.";
-        Log("INFO", "Selected NHS service area and refreshed local official clinic directory.");
+        var index = priorCode is null ? -1 : choices.ToList().FindIndex(
+            x => string.Equals(x.Code, priorCode, StringComparison.OrdinalIgnoreCase));
+        clinic.SelectedIndex = index >= 0 ? index : choices.Count > 0 ? 0 : -1;
+    }
+
+    private void RefreshClinics()
+    {
+        var regionCode = SelectedRegionCode;
+        currentClinics = ClinicRouting.ForRegion(regionCode);
+        ApplyClinics(currentClinics);
+        clinicSourceStatus.Text = "Using bundled NHS clinic list; checking official NHS page…";
+        result.Text = "NHS region changed. Recheck diary availability; NHS slots are not yet known.";
+        Log("INFO", "NHS region selected. Checking official public clinic table.");
+        _ = RefreshClinicsAsync();
+    }
+
+    private async Task RefreshClinicsAsync()
+    {
+        var selectedRegion = SelectedRegionCode;
+        clinicSourceStatus.Text = "Checking official NHS clinic table using HTTPS (no patient details)…";
+        try
+        {
+            var latest = await OfficialClinicDiscovery.FetchAsync(selectedRegion);
+            if (IsDisposed || SelectedRegionCode != selectedRegion) return;
+            ApplyClinics(latest.ConfirmedClinics);
+            clinicSourceStatus.Text =
+                $"Verified NHS clinic table online: {latest.ConfirmedClinics.Count} clinic(s), " +
+                $"checked {latest.FetchedAt.ToLocalTime():dd MMM yyyy HH:mm}. Booking widget host confirmed. " +
+                "Live appointment slots are NOT available yet.";
+            Log("PASS", "Region-specific NHS clinic table and SimplyBook widget source verified.");
+        }
+        catch (Exception)
+        {
+            if (IsDisposed || SelectedRegionCode != selectedRegion) return;
+            clinicSourceStatus.Text =
+                "Official NHS clinic table could not be verified. " +
+                "Using the bundled list; new or changed clinic names require review.";
+            Log("WARN", "Official NHS clinic-page refresh unavailable or rejected. Bundled list retained.");
+        }
     }
 
     private void PreviewRanking()
@@ -320,7 +370,7 @@ public sealed class MainForm : Form
             var anchor = new DateTimeOffset(baseTime, TimeSpan.Zero);
             var observations = new List<ObservedSlot>();
             var offsets = new[] { 40, 20, 30, 10, 50 };
-            var chosenClinics = ClinicRouting.ForRegion(SelectedRegionCode);
+            var chosenClinics = currentClinics;
             for (int i = 0; i < chosenClinics.Count; i++)
             {
                 var route = chosenClinics[i];
@@ -397,6 +447,13 @@ public sealed class MainForm : Form
                 (redirect ? " (redirect; final booking page still requires browser verification)." : "."));
         }
         catch (Exception) { Log("FAIL", "Official NHS website HTTPS connection failed."); }
+        try
+        {
+            var regionCatalog = await OfficialClinicDiscovery.FetchAsync(SelectedRegionCode);
+            Log("PASS", "Live NHS clinic page and region widget match: " +
+                regionCatalog.ConfirmedClinics.Count + " recognised clinics.");
+        }
+        catch (Exception) { Log("WARN", "Official NHS clinic-page check failed; bundled locations only."); }
         Log("INFO", "Google FreeBusy: use the setup tab to authorise each person and planner to test live calendar access.");
         Log("INFO", "NHS live slot extraction: NOT IMPLEMENTED.");
         Log("INFO", "NHS submit / cancellation / calendar write-back: DISABLED.");
