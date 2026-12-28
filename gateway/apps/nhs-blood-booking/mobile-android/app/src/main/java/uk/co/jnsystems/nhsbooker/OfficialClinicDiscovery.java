@@ -34,9 +34,7 @@ public final class OfficialClinicDiscovery {
         }
     }
     private static String expectedWidget(String region) {
-        if(region.equals(ClinicRouting.DEFAULT_REGION))return "southportandformby.simplybook.cc";
-        if(region.equals(ClinicRouting.SOUTH_SEFTON))return "southsefton.simplybook.cc";
-        throw new IllegalArgumentException("Unknown NHS region");
+        return ClinicRouting.region(region).widgetHost;
     }
     private static String expectedHeading(String region) {
         if(region.equals(ClinicRouting.DEFAULT_REGION))return "Southport and Formby blood test sites";
